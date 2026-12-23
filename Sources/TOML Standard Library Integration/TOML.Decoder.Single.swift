@@ -1,0 +1,81 @@
+internal import TOML
+
+extension TOML.Decoder {
+    internal struct Single {
+        internal let decoder: TOML.Decoder
+    }
+}
+
+extension TOML.Decoder.Single: SingleValueDecodingContainer {
+    internal var codingPath: [any CodingKey] { decoder.codingPath }
+
+    internal func decodeNil() -> Swift::Bool { false }
+
+    internal func decode(_ type: Swift::Bool.Type) throws(DecodingError) -> Swift::Bool {
+        try decoder.bool()
+    }
+
+    internal func decode(_ type: Swift::String.Type) throws(DecodingError) -> Swift::String {
+        try decoder.string()
+    }
+
+    internal func decode(_ type: Double.Type) throws(DecodingError) -> Double {
+        try decoder.floating(type)
+    }
+
+    internal func decode(_ type: Float.Type) throws(DecodingError) -> Float {
+        try decoder.floating(type)
+    }
+
+    internal func decode(_ type: Int.Type) throws(DecodingError) -> Int {
+        try decoder.integer(type)
+    }
+
+    internal func decode(_ type: Int8.Type) throws(DecodingError) -> Int8 {
+        try decoder.integer(type)
+    }
+
+    internal func decode(_ type: Int16.Type) throws(DecodingError) -> Int16 {
+        try decoder.integer(type)
+    }
+
+    internal func decode(_ type: Int32.Type) throws(DecodingError) -> Int32 {
+        try decoder.integer(type)
+    }
+
+    internal func decode(_ type: Int64.Type) throws(DecodingError) -> Int64 {
+        try decoder.integer(type)
+    }
+
+    internal func decode(_ type: Int128.Type) throws(DecodingError) -> Int128 {
+        try decoder.integer(type)
+    }
+
+    internal func decode(_ type: UInt.Type) throws(DecodingError) -> UInt {
+        try decoder.integer(type)
+    }
+
+    internal func decode(_ type: UInt8.Type) throws(DecodingError) -> UInt8 {
+        try decoder.integer(type)
+    }
+
+    internal func decode(_ type: UInt16.Type) throws(DecodingError) -> UInt16 {
+        try decoder.integer(type)
+    }
+
+    internal func decode(_ type: UInt32.Type) throws(DecodingError) -> UInt32 {
+        try decoder.integer(type)
+    }
+
+    internal func decode(_ type: UInt64.Type) throws(DecodingError) -> UInt64 {
+        try decoder.integer(type)
+    }
+
+    internal func decode(_ type: UInt128.Type) throws(DecodingError) -> UInt128 {
+        try decoder.integer(type)
+    }
+
+    internal func decode<T: Swift.Decodable>(_ type: T.Type) throws(DecodingError) -> T {
+        try decoder.decoded(type)
+    }
+}

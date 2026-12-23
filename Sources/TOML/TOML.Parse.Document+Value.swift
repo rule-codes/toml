@@ -2,6 +2,7 @@ internal import ASCII
 
 extension TOML.Parse.Document {
     mutating func value(level: UInt) throws(TOML.Parse.Fault) -> TOML.Value {
+        offsets?[steps] = position
         switch peek() {
         case UInt8(ascii: "\""):
             if skip(three: "\"") { return .string(try lines(until: "\"")) }
@@ -30,7 +31,9 @@ extension TOML.Parse.Document {
         var array: [TOML.Value] = []
         skipLines()
         while !skip("]") {
+            if offsets != nil { steps.append(.index(array.count)) }
             array.append(try value(level: level + 1))
+            if offsets != nil { steps.removeLast() }
             try separate(before: "]")
         }
         return array

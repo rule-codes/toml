@@ -12,11 +12,13 @@ let package = Package(
         .visionOS(.v27),
     ],
     products: [
-        .library(name: "TOML", targets: ["TOML"])
+        .library(name: "TOML", targets: ["TOML"]),
+        .library(name: "TOML Standard Library Integration", targets: ["TOML Standard Library Integration"]),
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/ascii", branch: "main"),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
+        .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
         .package(url: "https://github.com/rule-codes/calendar", branch: "main", traits: ["Gregorian"]),
         .package(url: "https://github.com/rule-codes/ietf-rfc-3339", branch: "main"),
         .package(url: "https://github.com/rule-codes/ordinal", branch: "main"),
@@ -35,6 +37,32 @@ let package = Package(
                 .product(name: "Ordinal", package: "ordinal"),
                 .product(name: "Text", package: "text"),
                 .product(name: "Time", package: "time"),
+            ]
+        ),
+        .target(
+            name: "TOML Standard Library Integration",
+            dependencies: [
+                .target(name: "TOML"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "Calendar", package: "calendar"),
+                .product(name: "Calendar Gregorian", package: "calendar"),
+                .product(name: "IETF RFC 3339", package: "ietf-rfc-3339"),
+                .product(name: "IETF RFC 3339 Standard Library Integration", package: "ietf-rfc-3339"),
+                .product(name: "Text", package: "text"),
+                .product(name: "Time", package: "time"),
+            ]
+        ),
+        .testTarget(
+            name: "TOML Standard Library Integration Tests",
+            dependencies: [
+                .target(name: "TOML"),
+                .target(name: "TOML Standard Library Integration"),
+                .product(name: "Calendar", package: "calendar"),
+                .product(name: "Calendar Gregorian", package: "calendar"),
+                .product(name: "IETF RFC 3339", package: "ietf-rfc-3339"),
+                .product(name: "IETF RFC 3339 Standard Library Integration", package: "ietf-rfc-3339"),
+                .product(name: "Text", package: "text"),
             ]
         ),
         .testTarget(

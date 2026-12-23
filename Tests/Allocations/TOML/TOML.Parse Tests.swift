@@ -25,5 +25,14 @@
                 } catch {}
             }
         }
+
+        // CEILING: Finding a place parses the document again with the offset of every value, then scans the lines up to it.
+        @Test
+        func `finding the place of a value parses the document`() {
+            let bytes = "a = 1".utf8.map(Byte.init(bitPattern:))
+            Self.record("TOML.Parse.location(of:in:limits:)", expected: 19) {
+                Benchmark.consume(TOML.Parse.location(of: [.key("a")], in: bytes))
+            }
+        }
     }
 #endif

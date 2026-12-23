@@ -1,6 +1,4 @@
 public import Byte
-internal import Ordinal
-internal import Text
 
 extension TOML {
     public enum Parse {}
@@ -32,11 +30,7 @@ extension TOML.Parse {
             var document = try Document(octets, depth: limits.depth)
             return try document.parse()
         } catch {
-            let map = Text.Line.Map(scanning: octets.prefix(error.offset).map(Byte.init(bitPattern:)))
-            throw Error(
-                reason: error.reason,
-                location: map.location(for: Text.Position(_unchecked: Ordinal(UInt(error.offset))))
-            )
+            throw Error(reason: error.reason, location: location(at: error.offset, in: octets))
         }
     }
 }

@@ -1,6 +1,6 @@
 # toml
 
-TOML 1.1.0 documents, read and written.
+TOML 1.1.0 documents, read and written, also as Swift's Codable types.
 
 Class: standard.
 
@@ -14,6 +14,7 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 ## Products
 
 - `TOML` (library)
+- `TOML Standard Library Integration` (library): `TOML.decode` and `TOML.encode` for `Decodable` and `Encodable` types; a date or a time is read and written as ``IETF.RFC.`3339`.DateTime``, `Calendar.Gregorian.Moment`, `Calendar.Gregorian.Date` or `TOML.Time`, never as text.
 
 ## Platforms
 

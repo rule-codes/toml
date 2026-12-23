@@ -62,6 +62,20 @@ extension TOML.Parse.Tree {
         _ = try add(.value(value), last, to: table)
     }
 
+    func steps(to path: [Part]) -> [TOML.Step] {
+        var steps: [TOML.Step] = []
+        var table = Self.root
+        for part in path {
+            guard let node = nodes[table].children[part.key] else { break }
+            steps.append(.key(part.key))
+            table = node
+            guard nodes[node].kind == .tables, let last = nodes[node].elements.indices.last else { continue }
+            steps.append(.index(last))
+            table = nodes[node].elements[last]
+        }
+        return steps
+    }
+
     func level(of table: Int, under path: [Part]) -> UInt {
         nodes[table].level + UInt(path.count)
     }

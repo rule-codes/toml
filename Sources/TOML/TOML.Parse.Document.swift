@@ -3,6 +3,8 @@ extension TOML.Parse {
         let bytes: [UInt8]
         let depth: UInt
         var position = 0
+        var steps: [TOML.Step] = []
+        var offsets: [[TOML.Step]: Int]?
 
         init(_ bytes: [UInt8], depth: UInt) throws(Fault) {
             do throws(UTF8.ValidationError) {
@@ -28,12 +30,17 @@ extension TOML.Parse.Document {
                 break
 
             case UInt8(ascii: "["):
+                let start = position
                 position += 1
                 let isElement = skip("[")
                 let path = try path()
                 try expect("]")
                 if isElement { try expect("]") }
                 table = isElement ? try tree.element(path) : try tree.header(path)
+                if offsets != nil {
+                    steps = tree.steps(to: path)
+                    offsets?[steps] = start
+                }
 
             default:
                 try entry(into: &tree, table, level: 0)
@@ -51,7 +58,15 @@ extension TOML.Parse.Document {
         let path = try path()
         try expect("=")
         skipSpace()
+        let base = steps
+        if offsets != nil {
+            for part in path {
+                steps.append(.key(part.key))
+                if offsets?[steps] == nil { offsets?[steps] = part.offset }
+            }
+        }
         try tree.set(try value(level: level + tree.level(of: table, under: path)), at: path, in: table)
+        steps = base
     }
 
     private mutating func path() throws(TOML.Parse.Fault) -> [TOML.Parse.Tree.Part] {
