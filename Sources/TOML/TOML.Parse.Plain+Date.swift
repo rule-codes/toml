@@ -17,14 +17,20 @@ extension TOML.Parse.Plain {
             ASCII.Classification.isDigit($0) || $0 == UInt8(ascii: ":") || $0 == UInt8(ascii: ".")
         }
         guard clock.count < rest.count else {
-            return .localDateTime(try moment(date + "T" + seconds(clock) + "Z").time)
+            return .localDateTime(try local(date + "T" + seconds(clock) + "Z"))
         }
         let offset = String(decoding: rest.dropFirst(clock.count), as: UTF8.self)
         return .dateTime(try moment(date + "T" + seconds(clock) + offset))
     }
 
     func time() throws(TOML.Parse.Error.Reason) -> TOML.Value {
-        .localTime(TOML.Time(try moment("1970-01-01T" + seconds(bytes) + "Z").time))
+        .localTime(TOML.Time(try local("1970-01-01T" + seconds(bytes) + "Z")))
+    }
+
+    private func local(_ text: String) throws(TOML.Parse.Error.Reason) -> Calendar.Gregorian.Moment {
+        let dateTime = try moment(text)
+        guard !dateTime.isLeapSecond else { throw .invalidDateTime }
+        return dateTime.time
     }
 
     private func seconds(_ clock: ArraySlice<UInt8>) -> String {

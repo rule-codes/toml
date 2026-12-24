@@ -40,6 +40,11 @@ struct `TOML.Write Tests` {
         #expect(try TOML.Parse.table(text).keys == table.keys)
     }
 
+    @Test(arguments: ["a = 1990-12-31T23:59:60Z\n", "a = 1990-12-31T15:59:60-08:00\n", "a = 9999-12-31T23:59:60Z\n"])
+    func `a date-time that is a leap second is written back as second 60`(_ source: String) throws {
+        #expect(try TOML.Write.text(try TOML.Parse.table(source)) == source)
+    }
+
     @Test
     func `each float reads back as itself`() throws {
         let floats: [Double] = [0, -0.0, 1, 0.1, .pi, 1e16, 1e-7, .greatestFiniteMagnitude, .leastNonzeroMagnitude, .infinity, -.infinity]

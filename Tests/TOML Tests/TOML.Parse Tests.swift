@@ -89,6 +89,8 @@ struct `TOML.Parse Tests` {
         ("a = 1.e2", "1:5 this is not a value"),
         ("a = 2021-02-29", "1:5 this is not a date or time that exists"),
         ("a = 23:59:60", "1:5 this is not a date or time that exists"),
+        ("a = 1990-12-31T23:59:60", "1:5 this is not a date or time that exists"),
+        ("a = 1990-12-31T12:00:60Z", "1:5 this is not a date or time that exists"),
         ("a = [\n1\n2]", "3:1 this character may not stand here"),
         ("\r\n\"\u{e9}\" = ?", "2:8 this character may not stand here"),
     ])
