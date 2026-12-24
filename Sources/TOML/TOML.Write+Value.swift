@@ -18,9 +18,6 @@ extension TOML.Write {
             text += boolean ? "true" : "false"
 
         case .dateTime(let value):
-            guard value.offset.seconds.isMultiple(of: 60), value.offset.seconds.magnitude < 24 * 60 * 60 else {
-                throw .offset(value.offset)
-            }
             text += try stamp(value.time) + value.offset.description
 
         case .localDateTime(let moment):

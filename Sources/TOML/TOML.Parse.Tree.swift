@@ -1,119 +1,116 @@
 extension TOML.Parse {
-    struct Tree {
+    struct Tree<Value: Shape> {
         private var nodes: [Node]
         private let depth: UInt
 
-        init(depth: UInt) {
-            nodes = [Node(.defined, level: 0)]
+        init(_ definition: TOML.Source.Table.Definition, depth: UInt) {
+            nodes = []
+            nodes.reserveCapacity(4)
+            nodes.append(Node(.table(definition), level: 0, at: 0..<0, name: 0..<0))
             self.depth = depth
         }
     }
 }
 
 extension TOML.Parse.Tree {
-    static let root = 0
+    static var root: Int { 0 }
 
-    typealias Part = (key: TOML.Key, offset: Int)
-
-    mutating func header(_ path: [Part]) throws(TOML.Parse.Fault) -> Int {
+    mutating func header(
+        _ path: [TOML.Parse.Part],
+        at place: Range<Int>
+    ) throws(TOML.Parse.Fault) -> Int {
         let (parent, last) = try parent(of: path)
         guard let node = nodes[parent].children[last.key] else {
-            return try add(.defined, last, to: parent)
+            return try add(.table(.header), last, at: place, to: parent)
         }
-        guard nodes[node].kind == .implicit else {
-            throw .init(.duplicateKey(last.key), at: last.offset)
+        guard nodes[node].isTable(.implied) else {
+            throw .init(.duplicateKey(last.key), at: last.place.lowerBound)
         }
-        nodes[node].kind = .defined
+        nodes[node].kind = .table(.header)
+        nodes[node].place = place
         return node
     }
 
-    mutating func element(_ path: [Part]) throws(TOML.Parse.Fault) -> Int {
+    mutating func element(
+        _ path: [TOML.Parse.Part],
+        at place: Range<Int>
+    ) throws(TOML.Parse.Fault) -> Int {
         let (parent, last) = try parent(of: path)
         let held = nodes[parent].children[last.key]
-        let list = if let held { held } else { try add(.tables, last, to: parent) }
-        guard nodes[list].kind == .tables else {
-            throw .init(.duplicateKey(last.key), at: last.offset)
+        let list = if let held { held } else { try add(.tables, last, at: place, to: parent) }
+        guard nodes[list].isTables else {
+            throw .init(.duplicateKey(last.key), at: last.place.lowerBound)
         }
-        let element = try add(.defined, at: last.offset, level: nodes[list].level + 1)
+        let element = try add(.table(.header), last, at: place, level: nodes[list].level + 1)
         nodes[list].elements.append(element)
         return element
     }
 
     mutating func set(
-        _ value: TOML.Value,
-        at path: [Part],
+        _ value: Value,
+        at path: [TOML.Parse.Part],
         in table: Int
     ) throws(TOML.Parse.Fault) {
         var table = table
         for part in path.dropLast() {
             guard let node = nodes[table].children[part.key] else {
-                table = try add(.dotted, part, to: table)
+                table = try add(.table(.dotted), part, at: part.place, to: table)
                 continue
             }
-            guard nodes[node].kind == .dotted else {
-                throw .init(.closedTable(part.key), at: part.offset)
+            guard nodes[node].isTable(.dotted) else {
+                throw .init(.closedTable(part.key), at: part.place.lowerBound)
             }
             table = node
         }
         guard let last = path.last else { return }
         guard nodes[table].children[last.key] == nil else {
-            throw .init(.duplicateKey(last.key), at: last.offset)
+            throw .init(.duplicateKey(last.key), at: last.place.lowerBound)
         }
-        _ = try add(.value(value), last, to: table)
+        _ = try add(.value(value), last, at: last.place, to: table)
     }
 
-    func steps(to path: [Part]) -> [TOML.Step] {
-        var steps: [TOML.Step] = []
-        var table = Self.root
-        for part in path {
-            guard let node = nodes[table].children[part.key] else { break }
-            steps.append(.key(part.key))
-            table = node
-            guard nodes[node].kind == .tables, let last = nodes[node].elements.indices.last else { continue }
-            steps.append(.index(last))
-            table = nodes[node].elements[last]
-        }
-        return steps
-    }
-
-    func level(of table: Int, under path: [Part]) -> UInt {
+    func level(of table: Int, under path: [TOML.Parse.Part]) -> UInt {
         nodes[table].level + UInt(path.count)
     }
 
-    func table(_ index: Int) -> TOML.Table {
-        var table = TOML.Table()
+    func members(of index: Int) -> Value.Members {
+        let definition: TOML.Source.Table.Definition = if case .table(let held) = nodes[index].kind { held } else { .header }
+        var members = Value.members(definition)
         for key in nodes[index].keys {
             guard let child = nodes[index].children[key] else { continue }
-            table[key] =
-                switch nodes[child].kind {
-                case .value(let value): value
-                case .tables: .array(nodes[child].elements.map { .table(self.table($0)) })
-                case .implicit, .defined, .dotted: .table(self.table(child))
-                }
+            Value.add(value(of: child), at: .init(key: key, place: nodes[child].name), to: &members)
         }
-        return table
+        return members
+    }
+
+    private func value(of index: Int) -> Value {
+        switch nodes[index].kind {
+        case .value(let value): value
+        case .tables: .array(nodes[index].elements.map(value(of:)), at: nodes[index].place)
+        case .table: .table(members(of: index), at: nodes[index].place)
+        }
     }
 
     private mutating func parent(
-        of path: [Part]
-    ) throws(TOML.Parse.Fault) -> (table: Int, last: Part) {
+        of path: [TOML.Parse.Part]
+    ) throws(TOML.Parse.Fault) -> (table: Int, last: TOML.Parse.Part) {
         var path = path
         let last = path.removeLast()
         var table = Self.root
         for part in path {
             guard let node = nodes[table].children[part.key] else {
-                table = try add(.implicit, part, to: table)
+                table = try add(.table(.implied), part, at: part.place, to: table)
                 continue
             }
             switch nodes[node].kind {
-            case .implicit, .defined, .dotted:
+            case .table:
                 table = node
 
             case .tables:
                 table = nodes[node].elements.last ?? node
 
             case .value:
-                throw .init(.closedTable(part.key), at: part.offset)
+                throw .init(.closedTable(part.key), at: part.place.lowerBound)
             }
         }
         return (table, last)
@@ -121,10 +118,11 @@ extension TOML.Parse.Tree {
 
     private mutating func add(
         _ kind: Node.Kind,
-        _ part: Part,
+        _ part: TOML.Parse.Part,
+        at place: Range<Int>,
         to table: Int
     ) throws(TOML.Parse.Fault) -> Int {
-        let node = try add(kind, at: part.offset, level: nodes[table].level + 1)
+        let node = try add(kind, part, at: place, level: nodes[table].level + 1)
         nodes[table].keys.append(part.key)
         nodes[table].children[part.key] = node
         return node
@@ -132,12 +130,13 @@ extension TOML.Parse.Tree {
 
     private mutating func add(
         _ kind: Node.Kind,
-        at offset: Int,
+        _ part: TOML.Parse.Part,
+        at place: Range<Int>,
         level: UInt
     ) throws(TOML.Parse.Fault) -> Int {
-        if case .value = kind {} else if level > depth { throw .init(.depthLimit, at: offset) }
+        if case .value = kind {} else if level > depth { throw .init(.depthLimit, at: part.place.lowerBound) }
         let node = nodes.count
-        nodes.append(Node(kind, level: level))
+        nodes.append(Node(kind, level: level, at: place, name: part.place))
         return node
     }
 }

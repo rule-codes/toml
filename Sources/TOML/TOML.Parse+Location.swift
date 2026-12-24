@@ -9,25 +9,36 @@ extension TOML.Parse {
         limits: TOML.Limits = .default
     ) -> Text.Location? {
         let octets = bytes.map(\.bitPattern)
-        guard UInt(octets.count) <= limits.bytes else { return nil }
-        var offsets: [[TOML.Step]: Int]
-        do throws(Fault) {
-            var document = try Document(octets, depth: limits.depth)
-            document.offsets = [[]: 0]
-            _ = try document.parse()
-            offsets = document.offsets ?? [:]
+        do throws(Error) {
+            let source = try source(octets: octets, limits: limits)
+            guard source.faults.isEmpty else { return nil }
+            return location(at: source.offset(of: path), in: octets)
         } catch {
             return nil
         }
-        var path = path
-        while offsets[path] == nil, !path.isEmpty {
-            path.removeLast()
-        }
-        return location(at: offsets[path] ?? 0, in: octets)
     }
 
     static func location(at offset: Int, in octets: [UInt8]) -> Text.Location {
         let map = Text.Line.Map(scanning: octets.prefix(offset).map(Byte.init(bitPattern:)))
         return map.location(for: Text.Position(_unchecked: Ordinal(UInt(offset))))
+    }
+}
+
+extension TOML.Source {
+    func offset(of path: [TOML.Step]) -> Int {
+        var offset = 0
+        var content = Item.Content.table(table)
+        for step in path {
+            let next: Item? =
+                switch (step, content) {
+                case (.key(let key), .table(let table)): table[key]
+                case (.index(let index), .array(let items)) where items.indices.contains(index): items[index]
+                default: nil
+                }
+            guard let next else { break }
+            offset = next.octets.lowerBound
+            content = next.content
+        }
+        return offset
     }
 }

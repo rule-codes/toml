@@ -143,7 +143,7 @@ struct `TOML.Decoder Tests` {
     func `the example document of toml.io is read into a type and reads back from its own text`() throws {
         let value = try TOML.decode(Example.self, from: example)
         #expect(value.owner.name == "Tom Preston-Werner")
-        #expect(value.owner.dob.offset == .offset(seconds: -8 * 3600))
+        #expect(try value.owner.dob.offset == .init(seconds: -8 * 3600))
         #expect(value.database.ports == [8000, 8001, 8002])
         #expect(value.database.data == [[.name("delta"), .name("phi")], [.number(3.14)]])
         #expect(value.database.targets == ["cpu": 79.5, "case": 72.0])

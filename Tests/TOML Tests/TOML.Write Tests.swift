@@ -49,12 +49,9 @@ struct `TOML.Write Tests` {
     }
 
     @Test
-    func `a date or an offset that TOML has no text for is refused`() throws {
+    func `a date that TOML has no text for is refused`() throws {
         let january = try Calendar.Gregorian.Month(1)
         let late = try Calendar.Gregorian.Date(year: Calendar.Gregorian.Year(10_000), month: january, day: 1)
         #expect(throws: TOML.Write.Error.year(late.year)) { try TOML.Write.text(["a": .localDate(late)]) }
-        let moment = Calendar.Gregorian.Moment(secondsSinceEpoch: 0)
-        let odd = IETF.RFC.`3339`.DateTime(time: moment, offset: .offset(seconds: 30))
-        #expect(throws: TOML.Write.Error.offset(.offset(seconds: 30))) { try TOML.Write.text(["a": .dateTime(odd)]) }
     }
 }

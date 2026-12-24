@@ -24,6 +24,18 @@ struct `Suite Tests` {
         #expect(throws: TOML.Parse.Error.self) { try TOML.Parse.table(entry.source) }
     }
 
+    @Test(arguments: Suite.valid + Suite.invalid)
+    func `the reading with places finds a fault exactly where the plain one throws`(_ entry: Suite.Case) {
+        let plain = Result { () throws(TOML.Parse.Error) in try TOML.Parse.table(entry.source) }
+        let source = Result { () throws(TOML.Parse.Error) in try TOML.Parse.source(entry.source) }
+        switch (plain, source) {
+        case (.success, .success(let source)): #expect(source.faults.isEmpty)
+        case (.failure(let error), .success(let source)): #expect(source.faults.first == error)
+        case (.failure, .failure): break
+        case (.success, .failure(let error)): Issue.record("only the reading with places throws: \(error)")
+        }
+    }
+
     @Test(arguments: Suite.undecodable.map(\.name))
     func `refuses a case of toml-test that is not UTF-8`(_ name: String) throws {
         let entry = try #require(Suite.undecodable.first { $0.name == name })

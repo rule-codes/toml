@@ -1,10 +1,9 @@
 extension TOML.Parse {
-    struct Document {
+    struct Document<Value: Shape> {
         let bytes: [UInt8]
         let depth: UInt
         var position = 0
-        var steps: [TOML.Step] = []
-        var offsets: [[TOML.Step]: Int]?
+        var faults: [Fault] = []
 
         init(_ bytes: [UInt8], depth: UInt) throws(Fault) {
             do throws(UTF8.ValidationError) {
@@ -19,10 +18,12 @@ extension TOML.Parse {
 }
 
 extension TOML.Parse.Document {
-    mutating func parse() throws(TOML.Parse.Fault) -> TOML.Table {
+    typealias Tree = TOML.Parse.Tree<Value>
+
+    mutating func parse() throws(TOML.Parse.Fault) -> Value.Members {
         if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { position = 3 }
-        var tree = TOML.Parse.Tree(depth: depth)
-        var table = TOML.Parse.Tree.root
+        var tree = Tree(.document, depth: depth)
+        var table = Tree.root
         while position < bytes.count {
             skipSpace()
             switch peek() {
@@ -36,45 +37,35 @@ extension TOML.Parse.Document {
                 let path = try path()
                 try expect("]")
                 if isElement { try expect("]") }
-                table = isElement ? try tree.element(path) : try tree.header(path)
-                if offsets != nil {
-                    steps = tree.steps(to: path)
-                    offsets?[steps] = start
-                }
+                let place = start..<position
+                table = isElement ? try tree.element(path, at: place) : try tree.header(path, at: place)
 
             default:
                 try entry(into: &tree, table, level: 0)
             }
             try endLine()
         }
-        return tree.table(TOML.Parse.Tree.root)
+        return tree.members(of: Tree.root)
     }
 
     mutating func entry(
-        into tree: inout TOML.Parse.Tree,
+        into tree: inout Tree,
         _ table: Int,
         level: UInt
     ) throws(TOML.Parse.Fault) {
         let path = try path()
         try expect("=")
         skipSpace()
-        let base = steps
-        if offsets != nil {
-            for part in path {
-                steps.append(.key(part.key))
-                if offsets?[steps] == nil { offsets?[steps] = part.offset }
-            }
-        }
         try tree.set(try value(level: level + tree.level(of: table, under: path)), at: path, in: table)
-        steps = base
     }
 
-    private mutating func path() throws(TOML.Parse.Fault) -> [TOML.Parse.Tree.Part] {
-        var path: [TOML.Parse.Tree.Part] = []
+    private mutating func path() throws(TOML.Parse.Fault) -> [TOML.Parse.Part] {
+        var path: [TOML.Parse.Part] = []
         repeat {
             skipSpace()
-            let offset = position
-            path.append((key: try key(), offset: offset))
+            let start = position
+            let key = try key()
+            path.append(.init(key: key, place: start..<position))
             skipSpace()
         } while skip(".")
         return path

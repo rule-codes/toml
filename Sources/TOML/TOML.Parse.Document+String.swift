@@ -5,7 +5,7 @@ extension TOML.Parse.Document {
         if skip("\"") { return .init(try basic()) }
         if skip("'") { return .init(try literal()) }
         let start = position
-        while let byte = peek(), Self.isBare(byte) {
+        while let byte = peek(), TOML.Parse.isBare(byte) {
             position += 1
         }
         guard position > start else { throw unexpected }
@@ -49,6 +49,21 @@ extension TOML.Parse.Document {
             text.append(UInt8(ascii: quote))
         }
         return String(decoding: text, as: UTF8.self)
+    }
+
+    mutating func skipString(_ quote: Unicode.Scalar, hasLines: Bool) -> Bool {
+        while let byte = peek() {
+            if hasLines, skip(three: quote) {
+                while skip(quote) {}
+                return true
+            }
+            if !hasLines {
+                if skip(quote) { return true }
+                if byte == UInt8(ascii: "\n") { return false }
+            }
+            position += quote == "\"" && byte == UInt8(ascii: "\\") ? 2 : 1
+        }
+        return false
     }
 
     private mutating func character() throws(TOML.Parse.Fault) -> UInt8 {

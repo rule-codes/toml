@@ -26,6 +26,27 @@
             }
         }
 
+        // CEILING: The parser holds the bytes, a node for each table and value, and the entries of the source it gives.
+        @Test
+        func `reading a string with its places builds its source`() {
+            Self.record("TOML.Parse.source(_: String, limits: TOML.Limits)", expected: 9) {
+                do throws(TOML.Parse.Error) {
+                    Benchmark.consume(try TOML.Parse.source("a = 1"))
+                } catch {}
+            }
+        }
+
+        // CEILING: The parser holds the bytes, a node for each table and value, and the entries of the source it gives.
+        @Test
+        func `reading bytes with their places builds their source`() {
+            let bytes = "a = 1".utf8.map(Byte.init(bitPattern:))
+            Self.record("TOML.Parse.source(_: some Swift::Collection<Byte>, limits: TOML.Limits)", expected: 14) {
+                do throws(TOML.Parse.Error) {
+                    Benchmark.consume(try TOML.Parse.source(bytes))
+                } catch {}
+            }
+        }
+
         // CEILING: Finding a place parses the document again with the offset of every value, then scans the lines up to it.
         @Test
         func `finding the place of a value parses the document`() {

@@ -1,9 +1,7 @@
 extension TOML.Parse.Tree.Node {
-    enum Kind: Equatable {
-        case implicit
-        case defined
-        case dotted
+    enum Kind {
+        case table(TOML.Source.Table.Definition)
         case tables
-        case value(TOML.Value)
+        case value(Value)
     }
 }

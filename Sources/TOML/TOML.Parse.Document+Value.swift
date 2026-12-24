@@ -1,54 +1,61 @@
 internal import ASCII
 
 extension TOML.Parse.Document {
-    mutating func value(level: UInt) throws(TOML.Parse.Fault) -> TOML.Value {
-        offsets?[steps] = position
+    mutating func value(level: UInt) throws(TOML.Parse.Fault) -> Value {
         switch peek() {
-        case UInt8(ascii: "\""):
-            if skip(three: "\"") { return .string(try lines(until: "\"")) }
-            position += 1
-            return .string(try basic())
-
-        case UInt8(ascii: "'"):
-            if skip(three: "'") { return .string(try lines(until: "'")) }
-            position += 1
-            return .string(try literal())
-
-        case UInt8(ascii: "["):
-            return .array(try array(level: level))
-
-        case UInt8(ascii: "{"):
-            return .table(try inline(level: level))
-
-        default:
-            return try plain()
+        case UInt8(ascii: "\""): try string("\"")
+        case UInt8(ascii: "'"): try string("'")
+        case UInt8(ascii: "["): try array(level: level)
+        case UInt8(ascii: "{"): try inline(level: level)
+        default: try plain()
         }
     }
 
-    private mutating func array(level: UInt) throws(TOML.Parse.Fault) -> [TOML.Value] {
+    private mutating func string(_ quote: Unicode.Scalar) throws(TOML.Parse.Fault) -> Value {
+        let start = position
+        let hasLines = skip(three: quote)
+        if !hasLines { position += 1 }
+        do throws(TOML.Parse.Fault) {
+            let text = hasLines ? try lines(until: quote) : quote == "'" ? try literal() : try basic()
+            guard hasLines, peek() == UInt8(ascii: quote) else { return .scalar(.string(text), at: start..<position) }
+            let fault = unexpected
+            while skip(quote) {}
+            return try faulty(fault, from: start)
+        } catch {
+            guard skipString(quote, hasLines: hasLines) else { throw error }
+            return try faulty(error, from: start)
+        }
+    }
+
+    private mutating func faulty(_ fault: TOML.Parse.Fault, from start: Int) throws(TOML.Parse.Fault) -> Value {
+        faults.append(fault)
+        return try .faulty(fault, at: start..<position)
+    }
+
+    private mutating func array(level: UInt) throws(TOML.Parse.Fault) -> Value {
         guard level <= depth else { throw fault(.depthLimit) }
+        let start = position
         position += 1
-        var array: [TOML.Value] = []
+        var array: [Value] = []
         skipLines()
         while !skip("]") {
-            if offsets != nil { steps.append(.index(array.count)) }
             array.append(try value(level: level + 1))
-            if offsets != nil { steps.removeLast() }
             try separate(before: "]")
         }
-        return array
+        return .array(array, at: start..<position)
     }
 
-    private mutating func inline(level: UInt) throws(TOML.Parse.Fault) -> TOML.Table {
+    private mutating func inline(level: UInt) throws(TOML.Parse.Fault) -> Value {
         guard level <= depth else { throw fault(.depthLimit) }
+        let start = position
         position += 1
-        var tree = TOML.Parse.Tree(depth: depth - level)
+        var tree = Tree(.inline, depth: depth - level)
         skipLines()
         while !skip("}") {
-            try entry(into: &tree, TOML.Parse.Tree.root, level: level)
+            try entry(into: &tree, Tree.root, level: level)
             try separate(before: "}")
         }
-        return tree.table(TOML.Parse.Tree.root)
+        return .table(tree.members(of: Tree.root), at: start..<position)
     }
 
     private mutating func separate(before end: Unicode.Scalar) throws(TOML.Parse.Fault) {
@@ -60,7 +67,7 @@ extension TOML.Parse.Document {
         skipLines()
     }
 
-    private mutating func plain() throws(TOML.Parse.Fault) -> TOML.Value {
+    private mutating func plain() throws(TOML.Parse.Fault) -> Value {
         let start = position
         skipPlain()
         guard position > start else { throw unexpected }
@@ -71,15 +78,15 @@ extension TOML.Parse.Document {
             skipPlain()
         }
         do throws(TOML.Parse.Error.Reason) {
-            return try TOML.Parse.Plain(bytes[start..<position]).value()
+            return .scalar(try TOML.Parse.Plain(bytes[start..<position]).value(), at: start..<position)
         } catch {
-            throw .init(error, at: start)
+            return try faulty(.init(error, at: start), from: start)
         }
     }
 
     private mutating func skipPlain() {
         while let byte = peek(),
-            Self.isBare(byte) || byte == UInt8(ascii: "+") || byte == UInt8(ascii: ".") || byte == UInt8(ascii: ":")
+            TOML.Parse.isBare(byte) || byte == UInt8(ascii: "+") || byte == UInt8(ascii: ".") || byte == UInt8(ascii: ":")
         {
             position += 1
         }
