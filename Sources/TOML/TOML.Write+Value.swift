@@ -18,7 +18,7 @@ extension TOML.Write {
             text += boolean ? "true" : "false"
 
         case .dateTime(let value) where value.isLeapSecond:
-            _ = try stamp(Calendar.Gregorian.Moment(secondsSinceEpoch: Int(value.time.seconds) - 1))
+            _ = try day(Calendar.Gregorian.Moment(secondsSinceEpoch: Int(value.time.seconds) - 1).date)
             text += value.description
 
         case .dateTime(let value):
@@ -28,10 +28,10 @@ extension TOML.Write {
             text += try stamp(moment)
 
         case .localDate(let date):
-            text += try stamp(Calendar.Moment(date: date)).prefix(10)
+            text += try day(date)
 
         case .localTime(let time):
-            text += try stamp(time.on(epoch)).dropFirst(11)
+            text += IETF.RFC.`3339`.PartialTime(time).description
 
         case .array(let array):
             text += "["
@@ -52,10 +52,15 @@ extension TOML.Write {
         }
     }
 
-    private static let epoch = Calendar.Gregorian.Moment(secondsSinceEpoch: 0).date
+    private static func day(_ date: Calendar.Gregorian.Date) throws(TOML.Write.Error) -> String {
+        do throws(IETF.RFC.`3339`.DateTime.Error) {
+            return try IETF.RFC.`3339`.FullDate(date).description
+        } catch {
+            throw .year(date.year)
+        }
+    }
 
     private static func stamp(_ moment: Calendar.Gregorian.Moment) throws(TOML.Write.Error) -> String {
-        guard (0...9999).contains(Int(moment.date.year)) else { throw .year(moment.date.year) }
-        return String(IETF.RFC.`3339`.DateTime(time: moment).description.dropLast())
+        try day(moment.date) + "T" + IETF.RFC.`3339`.PartialTime(Calendar.Day.Time(moment)).description
     }
 }
