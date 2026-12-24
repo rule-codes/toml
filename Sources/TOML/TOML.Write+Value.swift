@@ -48,12 +48,8 @@ extension TOML.Write {
         case .boolean(let boolean):
             text += boolean ? "true" : "false"
 
-        case .dateTime(let value) where value.isLeapSecond:
-            _ = try day(Calendar.Gregorian.Moment(secondsSinceEpoch: Int(value.time.seconds) - 1).date)
-            text += value.description
-
         case .dateTime(let value):
-            text += try stamp(value.time) + value.offset.description
+            text += value.description
 
         case .localDateTime(let moment):
             text += try stamp(moment)

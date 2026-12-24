@@ -37,7 +37,11 @@ enum Fixture {
     }
 
     private static func stamp(_ moment: Calendar.Gregorian.Moment) -> String {
-        String(IETF.RFC.`3339`.DateTime(time: moment).description.dropLast())
+        do throws(IETF.RFC.`3339`.DateTime.Error) {
+            return String(try IETF.RFC.`3339`.DateTime(time: moment).description.dropLast())
+        } catch {
+            return "no text: \(error)"
+        }
     }
 
     private static func escape(_ text: String) -> String {

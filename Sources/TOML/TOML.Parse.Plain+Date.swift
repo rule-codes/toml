@@ -27,7 +27,7 @@ extension TOML.Parse.Plain {
                 let fullTime = try IETF.RFC.`3339`.FullTime(seconds(clock) + offset)
                 let moment = fullTime.partialTime.time.on(date)
                 guard fullTime.partialTime.isLeapSecond else {
-                    return IETF.RFC.`3339`.DateTime(time: moment, offset: fullTime.offset)
+                    return try IETF.RFC.`3339`.DateTime(time: moment, offset: fullTime.offset)
                 }
                 return try IETF.RFC.`3339`.DateTime(leapSecondAfter: moment, offset: fullTime.offset)
             }
