@@ -21,7 +21,7 @@ extension TOML.Decoder: Swift.Decoder {
     }
 
     internal func unkeyedContainer() throws(DecodingError) -> any UnkeyedDecodingContainer {
-        guard case .array(let array) = value else { throw mismatch((any UnkeyedDecodingContainer).self) }
+        guard let array = value.array else { throw mismatch((any UnkeyedDecodingContainer).self) }
         return TOML.Decoder.Unkeyed(array: array, decoder: self)
     }
 

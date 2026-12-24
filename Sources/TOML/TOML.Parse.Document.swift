@@ -2,10 +2,12 @@ extension TOML.Parse {
     struct Document<Value: Shape> {
         let bytes: [UInt8]
         let depth: UInt
+        let respelling: ((TOML.Key, Bool) -> TOML.Key)?
         var position = 0
         var faults: [Fault] = []
+        var open: [Frame] = []
 
-        init(_ bytes: [UInt8], depth: UInt) throws(Fault) {
+        init(_ bytes: [UInt8], depth: UInt, respelling: ((TOML.Key, Bool) -> TOML.Key)?) throws(Fault) {
             do throws(UTF8.ValidationError) {
                 _ = try UTF8Span(validating: bytes.span)
             } catch {
@@ -13,6 +15,7 @@ extension TOML.Parse {
             }
             self.bytes = bytes
             self.depth = depth
+            self.respelling = respelling
         }
     }
 }
@@ -41,22 +44,23 @@ extension TOML.Parse.Document {
                 table = isElement ? try tree.element(path, at: place) : try tree.header(path, at: place)
 
             default:
-                try entry(into: &tree, table, level: 0)
+                try entry(into: &tree, table)
             }
             try endLine()
         }
-        return tree.members(of: Tree.root)
+        return tree.finish()
     }
 
-    mutating func entry(
-        into tree: inout Tree,
-        _ table: Int,
-        level: UInt
-    ) throws(TOML.Parse.Fault) {
+    mutating func entry(into tree: inout Tree, _ table: Int) throws(TOML.Parse.Fault) {
+        let path = try assignment()
+        try tree.set(try value(level: tree.level(of: table, under: path)), at: path, in: table)
+    }
+
+    mutating func assignment() throws(TOML.Parse.Fault) -> [TOML.Parse.Part] {
         let path = try path()
         try expect("=")
         skipSpace()
-        try tree.set(try value(level: level + tree.level(of: table, under: path)), at: path, in: table)
+        return path
     }
 
     private mutating func path() throws(TOML.Parse.Fault) -> [TOML.Parse.Part] {
@@ -64,7 +68,9 @@ extension TOML.Parse.Document {
         repeat {
             skipSpace()
             let start = position
-            let key = try key()
+            let isQuoted = peek() == UInt8(ascii: "\"") || peek() == UInt8(ascii: "'")
+            var key = try key()
+            if let respelling { key = respelling(key, isQuoted) }
             path.append(.init(key: key, place: start..<position))
             skipSpace()
         } while skip(".")

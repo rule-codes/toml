@@ -2,13 +2,80 @@ internal import ASCII
 
 extension TOML.Parse.Document {
     mutating func value(level: UInt) throws(TOML.Parse.Fault) -> Value {
-        switch peek() {
-        case UInt8(ascii: "\""): try string("\"")
-        case UInt8(ascii: "'"): try string("'")
-        case UInt8(ascii: "["): try array(level: level)
-        case UInt8(ascii: "{"): try inline(level: level)
-        default: try plain()
+        var level = level
+        while true {
+            var value: Value
+            switch peek() {
+            case UInt8(ascii: "\""):
+                value = try string("\"")
+
+            case UInt8(ascii: "'"):
+                value = try string("'")
+
+            case UInt8(ascii: "["):
+                let start = try opening(level: level)
+                guard skip("]") else {
+                    open.append(Frame(start: start, level: level, content: .array([])))
+                    level += 1
+                    continue
+                }
+                value = .array([], at: start..<position)
+
+            case UInt8(ascii: "{"):
+                let start = try opening(level: level)
+                var tree = Tree(.inline, depth: depth - level)
+                guard skip("}") else {
+                    let path = try assignment()
+                    open.append(Frame(start: start, level: level, content: .table(tree, path)))
+                    level += tree.level(of: Tree.root, under: path)
+                    continue
+                }
+                value = .table(tree.finish(), at: start..<position)
+
+            default:
+                value = try plain()
+            }
+            while true {
+                guard var frame = open.popLast() else { return value }
+                switch frame.content {
+                case .array(var elements):
+                    frame.content = .empty
+                    elements.append(value)
+                    try separate(before: "]")
+                    if skip("]") {
+                        value = .array(elements, at: frame.start..<position)
+                        continue
+                    }
+                    level = frame.level + 1
+                    frame.content = .array(elements)
+
+                case .table(var tree, var path):
+                    frame.content = .empty
+                    try tree.set(value, at: path, in: Tree.root)
+                    try separate(before: "}")
+                    if skip("}") {
+                        value = .table(tree.finish(), at: frame.start..<position)
+                        continue
+                    }
+                    path = try assignment()
+                    level = frame.level + tree.level(of: Tree.root, under: path)
+                    frame.content = .table(tree, path)
+
+                case .empty:
+                    break
+                }
+                open.append(frame)
+                break
+            }
         }
+    }
+
+    private mutating func opening(level: UInt) throws(TOML.Parse.Fault) -> Int {
+        guard level <= depth else { throw fault(.depthLimit) }
+        let start = position
+        position += 1
+        skipLines()
+        return start
     }
 
     private mutating func string(_ quote: Unicode.Scalar) throws(TOML.Parse.Fault) -> Value {
@@ -30,32 +97,6 @@ extension TOML.Parse.Document {
     private mutating func faulty(_ fault: TOML.Parse.Fault, from start: Int) throws(TOML.Parse.Fault) -> Value {
         faults.append(fault)
         return try .faulty(fault, at: start..<position)
-    }
-
-    private mutating func array(level: UInt) throws(TOML.Parse.Fault) -> Value {
-        guard level <= depth else { throw fault(.depthLimit) }
-        let start = position
-        position += 1
-        var array: [Value] = []
-        skipLines()
-        while !skip("]") {
-            array.append(try value(level: level + 1))
-            try separate(before: "]")
-        }
-        return .array(array, at: start..<position)
-    }
-
-    private mutating func inline(level: UInt) throws(TOML.Parse.Fault) -> Value {
-        guard level <= depth else { throw fault(.depthLimit) }
-        let start = position
-        position += 1
-        var tree = Tree(.inline, depth: depth - level)
-        skipLines()
-        while !skip("}") {
-            try entry(into: &tree, Tree.root, level: level)
-            try separate(before: "}")
-        }
-        return .table(tree.members(of: Tree.root), at: start..<position)
     }
 
     private mutating func separate(before end: Unicode.Scalar) throws(TOML.Parse.Fault) {

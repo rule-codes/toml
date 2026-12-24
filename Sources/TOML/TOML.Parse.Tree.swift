@@ -2,6 +2,7 @@ extension TOML.Parse {
     struct Tree<Value: Shape> {
         private var nodes: [Node]
         private let depth: UInt
+        private var deepest: UInt = 0
 
         init(_ definition: TOML.Source.Table.Definition, depth: UInt) {
             nodes = []
@@ -73,7 +74,16 @@ extension TOML.Parse.Tree {
         nodes[table].level + UInt(path.count)
     }
 
-    func members(of index: Int) -> Value.Members {
+    mutating func finish() -> Value.Members {
+        if deepest > UInt(TOML.Container.height) {
+            for index in nodes.indices.reversed() where nodes[index].level > UInt(TOML.Container.height) {
+                nodes[index].kind = .value(value(of: index))
+            }
+        }
+        return members(of: Self.root)
+    }
+
+    private func members(of index: Int) -> Value.Members {
         let definition: TOML.Source.Table.Definition = if case .table(let held) = nodes[index].kind { held } else { .header }
         var members = Value.members(definition)
         for key in nodes[index].keys {
@@ -135,6 +145,7 @@ extension TOML.Parse.Tree {
         level: UInt
     ) throws(TOML.Parse.Fault) -> Int {
         if case .value = kind {} else if level > depth { throw .init(.depthLimit, at: part.place.lowerBound) }
+        deepest = max(deepest, level)
         let node = nodes.count
         nodes.append(Node(kind, level: level, at: place, name: part.place))
         return node

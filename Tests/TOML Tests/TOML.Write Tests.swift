@@ -48,7 +48,7 @@ struct `TOML.Write Tests` {
     @Test
     func `each float reads back as itself`() throws {
         let floats: [Double] = [0, -0.0, 1, 0.1, .pi, 1e16, 1e-7, .greatestFiniteMagnitude, .leastNonzeroMagnitude, .infinity, -.infinity]
-        let text = try TOML.Write.text(["a": .array(floats.map(TOML.Value.float))])
+        let text = try TOML.Write.text(["a": .array(TOML.Array(floats.map(TOML.Value.float)))])
         #expect(try TOML.Parse.table(text)["a"]?.array?.map { $0.float?.bitPattern } == floats.map(\.bitPattern))
         #expect(try TOML.Write.text(["a": .float(.nan), "b": .float(-Double.nan)]) == "a = nan\nb = -nan\n")
     }

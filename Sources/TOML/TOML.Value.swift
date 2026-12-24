@@ -11,7 +11,7 @@ extension TOML {
         case localDateTime(Calendar.Gregorian.Moment)
         case localDate(Calendar.Gregorian.Date)
         case localTime(Time)
-        case array([Value])
+        case array(TOML.Array)
         case table(Table)
     }
 }
@@ -34,7 +34,7 @@ extension TOML.Value {
     }
 
     public var array: [TOML.Value]? {
-        if case .array(let value) = self { value } else { nil }
+        if case .array(let value) = self { value.elements } else { nil }
     }
 
     public var table: TOML.Table? {

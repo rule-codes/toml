@@ -5,43 +5,38 @@ extension TOML {
 extension TOML.Write {
     public static func text(_ table: TOML.Table) throws(TOML.Write.Error) -> String {
         var text = ""
-        try body(table, at: "", into: &text)
+        try body(table, into: &text)
         return text
     }
 
-    private static func body(
-        _ table: TOML.Table,
-        at parent: String,
-        into text: inout String
-    ) throws(TOML.Write.Error) {
-        let inline = table.keys.lastIndex { !isSection(table[$0]) }.map { $0 + 1 } ?? 0
-        for key in table.keys.prefix(inline) {
-            guard let value = table[key] else { continue }
-            text += self.key(key) + " = "
-            try write(value, into: &text)
-            text += "\n"
-        }
-        for key in table.keys.dropFirst(inline) {
-            let name = parent + (parent.isEmpty ? "" : ".") + self.key(key)
-            if let section = table[key]?.table {
-                try self.section(section, "[" + name + "]", at: name, into: &text)
+    private static func body(_ table: TOML.Table, into text: inout String) throws(TOML.Write.Error) {
+        var pending = [Section(table: table, name: "", header: nil)]
+        while let section = pending.popLast() {
+            if let header = section.header {
+                if !text.isEmpty { text += "\n" }
+                text += header + "\n"
             }
-            for element in table[key]?.array ?? [] {
-                guard let section = element.table else { continue }
-                try self.section(section, "[[" + name + "]]", at: name, into: &text)
+            let table = section.table
+            let inline = table.keys.lastIndex { !isSection(table[$0]) }.map { $0 + 1 } ?? 0
+            for key in table.keys.prefix(inline) {
+                guard let value = table[key] else { continue }
+                text += self.key(key) + " = "
+                try write(value, into: &text)
+                text += "\n"
             }
+            var sections: [Section] = []
+            for key in table.keys.dropFirst(inline) {
+                let name = section.name + (section.name.isEmpty ? "" : ".") + self.key(key)
+                if let child = table[key]?.table {
+                    sections.append(Section(table: child, name: name, header: "[" + name + "]"))
+                }
+                for element in table[key]?.array ?? [] {
+                    guard let child = element.table else { continue }
+                    sections.append(Section(table: child, name: name, header: "[[" + name + "]]"))
+                }
+            }
+            pending.append(contentsOf: sections.reversed())
         }
-    }
-
-    private static func section(
-        _ table: TOML.Table,
-        _ header: String,
-        at name: String,
-        into text: inout String
-    ) throws(TOML.Write.Error) {
-        if !text.isEmpty { text += "\n" }
-        text += header + "\n"
-        try body(table, at: name, into: &text)
     }
 
     private static func isSection(_ value: TOML.Value?) -> Bool {

@@ -16,7 +16,7 @@ extension TOML.Value: TOML.Parse.Shape {
 
     static func faulty(_ fault: TOML.Parse.Fault, at _: Range<Int>) throws(TOML.Parse.Fault) -> Self { throw fault }
 
-    static func array(_ elements: [Self], at _: Range<Int>) -> Self { .array(elements) }
+    static func array(_ elements: [Self], at _: Range<Int>) -> Self { .array(TOML.Array(elements)) }
 
     static func table(_ members: TOML.Table, at _: Range<Int>) -> Self { .table(members) }
 

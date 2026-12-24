@@ -13,8 +13,8 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 
 ## Products
 
-- `TOML` (library): `TOML.Parse.table` reads a document as values, and `TOML.Parse.source` reads it with the place of each key and value and every value at fault.
-- `TOML Standard Library Integration` (library): `TOML.decode` and `TOML.encode` for `Decodable` and `Encodable` types; a date or a time is read and written as ``IETF.RFC.`3339`.DateTime``, `Calendar.Gregorian.Moment`, `Calendar.Gregorian.Date` or `TOML.Time`, never as text.
+- `TOML` (library): `TOML.Parse.table` reads a document as values, and `TOML.Parse.source` reads it with the place of each key and value and every value at fault. Arrays and tables nest as deep as `TOML.Limits.depth` allows, which by default is any depth that the byte limit lets through; set a lower depth for text from outside, since `TOML.Write` repeats the whole path in each section header and Codable reads by recursion. A `respelling` function says when two spellings are one key, and the rules for tables hold for that key.
+- `TOML Standard Library Integration` (library): `TOML.decode` and `TOML.encode` for `Decodable` and `Encodable` types; a date or a time is read and written as ``IETF.RFC.`3339`.DateTime``, `Calendar.Gregorian.Moment`, `Calendar.Gregorian.Date` or `TOML.Time`, never as text. `TOML.decode` refuses nesting deeper than 128 unless its limits say otherwise.
 
 ## Platforms
 

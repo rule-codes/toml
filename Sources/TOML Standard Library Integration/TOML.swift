@@ -6,7 +6,7 @@ extension TOML {
     public static func decode<T: Swift.Decodable>(
         _ type: T.Type = T.self,
         from bytes: some Swift::Collection<Byte>,
-        limits: TOML.Limits = .default,
+        limits: TOML.Limits = .init(depth: 128),
         userInfo: [CodingUserInfoKey: any Sendable] = [:]
     ) throws(Swift.DecodingError) -> T {
         let table: TOML.Table
@@ -31,7 +31,7 @@ extension TOML {
     public static func decode<T: Swift.Decodable>(
         _ type: T.Type = T.self,
         from text: Swift::String,
-        limits: TOML.Limits = .default,
+        limits: TOML.Limits = .init(depth: 128),
         userInfo: [CodingUserInfoKey: any Sendable] = [:]
     ) throws(Swift.DecodingError) -> T {
         try decode(type, from: text.utf8.map(Byte.init(bitPattern:)), limits: limits, userInfo: userInfo)

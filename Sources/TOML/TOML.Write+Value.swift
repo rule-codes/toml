@@ -4,6 +4,37 @@ internal import IETF_RFC_3339
 
 extension TOML.Write {
     static func write(_ value: TOML.Value, into text: inout String) throws(TOML.Write.Error) {
+        var pending = [Piece.value(value)]
+        while let piece = pending.popLast() {
+            switch piece {
+            case .text(let piece):
+                text += piece
+
+            case .value(.array(let array)):
+                var pieces: [Piece] = [.text("[")]
+                for (index, element) in array.enumerated() {
+                    if index > 0 { pieces.append(.text(", ")) }
+                    pieces.append(.value(element))
+                }
+                pieces.append(.text("]"))
+                pending.append(contentsOf: pieces.reversed())
+
+            case .value(.table(let table)):
+                var pieces: [Piece] = [.text("{")]
+                for (index, key) in table.keys.enumerated() {
+                    guard let value = table[key] else { continue }
+                    pieces += [.text((index > 0 ? ", " : "") + self.key(key) + " = "), .value(value)]
+                }
+                pieces.append(.text("}"))
+                pending.append(contentsOf: pieces.reversed())
+
+            case .value(let value):
+                try scalar(value, into: &text)
+            }
+        }
+    }
+
+    private static func scalar(_ value: TOML.Value, into text: inout String) throws(TOML.Write.Error) {
         switch value {
         case .string(let string):
             text += quoted(string)
@@ -33,22 +64,8 @@ extension TOML.Write {
         case .localTime(let time):
             text += IETF.RFC.`3339`.PartialTime(time).description
 
-        case .array(let array):
-            text += "["
-            for (index, element) in array.enumerated() {
-                if index > 0 { text += ", " }
-                try write(element, into: &text)
-            }
-            text += "]"
-
-        case .table(let table):
-            text += "{"
-            for (index, key) in table.keys.enumerated() {
-                guard let value = table[key] else { continue }
-                text += (index > 0 ? ", " : "") + self.key(key) + " = "
-                try write(value, into: &text)
-            }
-            text += "}"
+        case .array, .table:
+            break
         }
     }
 

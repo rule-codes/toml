@@ -127,7 +127,7 @@ struct `TOML.Parse Tests` {
     @Test
     func `a hostile depth is refused and not followed`() {
         let depth = 1_000_000
-        #expect(Fixture.failure("a = " + String(repeating: "[", count: depth)) != nil)
-        #expect(Fixture.failure("a" + String(repeating: ".a", count: depth) + " = 1") != nil)
+        #expect(Fixture.failure("a = " + String(repeating: "[", count: depth), limits: .init(depth: 512)) != nil)
+        #expect(Fixture.failure("a" + String(repeating: ".a", count: depth) + " = 1", limits: .init(depth: 512)) != nil)
     }
 }

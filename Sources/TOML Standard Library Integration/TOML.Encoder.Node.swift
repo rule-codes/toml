@@ -47,7 +47,7 @@ extension TOML.Encoder.Node {
                 }
                 array.append(value)
             }
-            return .array(array)
+            return .array(TOML.Array(array))
 
         case .table(let members):
             var plain: [(TOML.Key, TOML.Value)] = []

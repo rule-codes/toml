@@ -4,7 +4,7 @@ extension TOML {
         public let bytes: UInt
         public let depth: UInt
 
-        public init(bytes: UInt = 16 * 1024 * 1024, depth: UInt = 128) {
+        public init(bytes: UInt = 16 * 1024 * 1024, depth: UInt = .max) {
             self.bytes = bytes
             self.depth = depth
         }
