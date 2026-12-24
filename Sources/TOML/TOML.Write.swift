@@ -53,7 +53,7 @@ extension TOML.Write {
     }
 
     static func key(_ key: TOML.Key) -> String {
-        !key.text.isEmpty && key.text.utf8.allSatisfy(TOML.Parse.Document.isBare) ? key.text : quoted(key.text)
+        !key.text.isEmpty && key.text.utf8.allSatisfy(TOML.Parse.isBare) ? key.text : quoted(key.text)
     }
 
     static func quoted(_ string: String) -> String {

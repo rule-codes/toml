@@ -13,7 +13,7 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 
 ## Products
 
-- `TOML` (library)
+- `TOML` (library): `TOML.Parse.table` reads a document as values, and `TOML.Parse.source` reads it with the place of each key and value and every value at fault.
 - `TOML Standard Library Integration` (library): `TOML.decode` and `TOML.encode` for `Decodable` and `Encodable` types; a date or a time is read and written as ``IETF.RFC.`3339`.DateTime``, `Calendar.Gregorian.Moment`, `Calendar.Gregorian.Date` or `TOML.Time`, never as text.
 
 ## Platforms

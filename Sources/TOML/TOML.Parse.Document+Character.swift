@@ -67,7 +67,9 @@ extension TOML.Parse.Document {
     static func isText(_ byte: UInt8) -> Bool {
         byte >= 0x20 && byte != 0x7F || byte == UInt8(ascii: "\t")
     }
+}
 
+extension TOML.Parse {
     static func isBare(_ byte: UInt8) -> Bool {
         ASCII.Classification.isAlphanumeric(byte) || byte == UInt8(ascii: "-") || byte == UInt8(ascii: "_")
     }
