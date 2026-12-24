@@ -70,7 +70,7 @@ extension TOML.Write {
 
             case UInt8(ascii: "\t"): text += [UInt8(ascii: "\\"), UInt8(ascii: "t")]
 
-            case 0..<0x20, 0x7F: text += Array("\\u00\(byte < 0x10 ? "0" : "")\(String(byte, radix: 16, uppercase: true))".utf8)
+            case 0..<0x20, 0x7F: text += "\\u00\(byte < 0x10 ? "0" : "")\(String(byte, radix: 16, uppercase: true))".utf8
 
             default: text.append(byte)
             }

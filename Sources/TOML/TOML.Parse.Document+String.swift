@@ -93,7 +93,7 @@ extension TOML.Parse.Document {
             default: digits > 0 ? hexadecimal(digits: digits) : nil
             }
         guard let scalar else { throw fault(.invalidEscape) }
-        text += Array(String(Character(scalar)).utf8)
+        text += String(Character(scalar)).utf8
         position += 2 + digits
     }
 
