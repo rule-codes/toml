@@ -7,7 +7,7 @@ extension TOML {
         _ type: T.Type = T.self,
         from bytes: some Swift::Collection<Byte>,
         limits: TOML.Limits = .init(depth: 128),
-        userInfo: [CodingUserInfoKey: any Sendable] = [:]
+        userInfo: [CodingUserInfoKey: some Sendable] = [CodingUserInfoKey: Never]()
     ) throws(Swift.DecodingError) -> T {
         let table: TOML.Table
         do throws(TOML.Parse.Error) {
@@ -32,14 +32,14 @@ extension TOML {
         _ type: T.Type = T.self,
         from text: Swift::String,
         limits: TOML.Limits = .init(depth: 128),
-        userInfo: [CodingUserInfoKey: any Sendable] = [:]
+        userInfo: [CodingUserInfoKey: some Sendable] = [CodingUserInfoKey: Never]()
     ) throws(Swift.DecodingError) -> T {
         try decode(type, from: text.utf8.map(Byte.init(bitPattern:)), limits: limits, userInfo: userInfo)
     }
 
     public static func encode<T: Swift.Encodable>(
         _ value: T,
-        userInfo: [CodingUserInfoKey: any Sendable] = [:]
+        userInfo: [CodingUserInfoKey: some Sendable] = [CodingUserInfoKey: Never]()
     ) throws(Swift.EncodingError) -> Swift::String {
         let table = try TOML.Table(encoding: value, userInfo: userInfo)
         do throws(TOML.Write.Error) {

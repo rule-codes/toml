@@ -10,7 +10,7 @@
         @Test
         func `decoding a string builds its value`() {
             Self.record(
-                "TOML.decode(_: T.Type, from: Swift::String, limits: TOML.Limits, userInfo: [CodingUserInfoKey: any Sendable])",
+                "TOML.decode(_: T.Type, from: Swift::String, limits: TOML.Limits, userInfo: [CodingUserInfoKey: some Sendable])",
                 expected: 27
             ) {
                 do throws(DecodingError) {
@@ -24,7 +24,7 @@
         func `decoding bytes builds their value`() {
             let bytes = "a = 1".utf8.map(Byte.init(bitPattern:))
             Self.record(
-                "TOML.decode(_: T.Type, from: some Swift::Collection<Byte>, limits: TOML.Limits, userInfo: [CodingUserInfoKey: any Sendable])",
+                "TOML.decode(_: T.Type, from: some Swift::Collection<Byte>, limits: TOML.Limits, userInfo: [CodingUserInfoKey: some Sendable])",
                 expected: 26
             ) {
                 do throws(DecodingError) {

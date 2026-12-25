@@ -97,3 +97,51 @@ extension TOML.Encoder {
         }
     }
 }
+
+extension TOML.Encoder {
+    internal func value() throws(EncodingError) -> TOML.Value? {
+        switch node.state {
+        case .empty:
+            return .table(TOML.Table())
+
+        case .nil:
+            return nil
+
+        case .value(let value):
+            return value
+
+        case .array(let elements):
+            var array: [TOML.Value] = []
+            array.reserveCapacity(elements.nodes.count)
+            for (index, node) in elements.nodes.enumerated() {
+                let element = child(node, at: TOML.Position.index(index))
+                guard let value = try element.value() else {
+                    throw .invalidValue(
+                        Any?.none as Any,
+                        EncodingError.Context(
+                            codingPath: element.codingPath,
+                            debugDescription: "A TOML array cannot hold nil."
+                        )
+                    )
+                }
+                array.append(value)
+            }
+            return .array(TOML.Array(array))
+
+        case .table(let members):
+            var plain: [(TOML.Key, TOML.Value)] = []
+            var sections: [(TOML.Key, TOML.Value)] = []
+            for key in members.keys {
+                guard let node = members.nodes[key],
+                    let value = try child(node, at: TOML.Position(stringValue: key.text, intValue: nil)).value()
+                else { continue }
+                if value.isSection { sections.append((key, value)) } else { plain.append((key, value)) }
+            }
+            var table = TOML.Table()
+            for (key, value) in plain + sections {
+                table[key] = value
+            }
+            return .table(table)
+        }
+    }
+}
