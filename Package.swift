@@ -73,6 +73,8 @@ let package = Package(
                 .product(name: "Calendar", package: "calendar"),
                 .product(name: "Calendar Gregorian", package: "calendar"),
                 .product(name: "IETF RFC 3339", package: "ietf-rfc-3339"),
+                .product(name: "Ordinal", package: "ordinal"),
+                .product(name: "Text", package: "text"),
             ]
         ),
     ],
