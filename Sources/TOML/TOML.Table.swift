@@ -1,7 +1,6 @@
 extension TOML {
     public struct Table: Sendable {
-        private var plainKeys: [Key] = []
-        private var plainValues: [Key: Value] = [:]
+        private var plain = Content()
         private(set) var tall: Storage?
         private(set) var height: UInt8 = 1
 
@@ -10,26 +9,20 @@ extension TOML {
 }
 
 extension TOML.Table {
-    public var keys: [TOML.Key] { tall?.keys ?? plainKeys }
+    var content: Content { tall?.content ?? plain }
 
-    var values: [TOML.Key: TOML.Value] { tall?.values ?? plainValues }
+    public var keys: [TOML.Key] { content.keys }
 
     public subscript(key: TOML.Key) -> TOML.Value? {
         get {
-            guard let tall else { return plainValues[key] }
-            return tall.values[key]
+            guard let tall else { return plain.values[key] }
+            return tall.content.values[key]
         }
         set {
             let below = newValue?.height ?? 0
-            guard tall == nil, below < TOML.Container.height else { return setTall(newValue, for: key, below: below) }
-            height = Swift::max(height, below + 1)
-            let isHeld = plainValues[key] != nil
-            plainValues[key] = newValue
-            if isHeld, newValue == nil {
-                plainKeys.removeAll { $0 == key }
-            } else if !isHeld, newValue != nil {
-                plainKeys.append(key)
-            }
+            guard tall == nil, !TOML.Value.isTall(above: below) else { return setTall(newValue, for: key, below: below) }
+            height = Swift::max(height, below &+ 1)
+            plain.set(newValue, for: key)
         }
     }
 
@@ -38,22 +31,15 @@ extension TOML.Table {
         if let held = tall {
             storage = held
             tall = nil
-            if !isKnownUniquelyReferenced(&storage) {
-                storage = Storage(keys: storage.keys, values: storage.values)
+            if !TOML.isOwned(&storage) {
+                storage = Storage(storage.content)
             }
         } else {
-            storage = Storage(keys: plainKeys, values: plainValues)
-            plainKeys = []
-            plainValues = [:]
+            storage = Storage(plain)
+            plain = Content()
             height = below
         }
-        let isHeld = storage.values[key] != nil
-        storage.values[key] = value
-        if isHeld, value == nil {
-            storage.keys.removeAll { $0 == key }
-        } else if !isHeld, value != nil {
-            storage.keys.append(key)
-        }
+        storage.set(value, for: key)
         tall = storage
     }
 }

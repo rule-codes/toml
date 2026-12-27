@@ -10,9 +10,9 @@ extension TOML.Decoder {
 
 extension TOML.Decoder.Unkeyed {
     internal func peek<T>(_ type: T.Type) throws(DecodingError) -> TOML.Decoder {
-        guard !isAtEnd else {
-            throw .valueNotFound(
-                type,
+        guard currentIndex >= 0, currentIndex < array.count else {
+            throw DecodingError(
+                missing: type,
                 DecodingError.Context(
                     codingPath: codingPath + [TOML.Position.index(currentIndex)],
                     debugDescription: "Unkeyed container is at end: \(array.count) element(s) available."

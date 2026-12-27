@@ -2,8 +2,24 @@ internal import ASCII
 
 extension TOML.Parse.Document {
     func peek(_ distance: Int = 0) -> UInt8? {
-        let index = position + distance
-        return index < bytes.count ? bytes[index] : nil
+        let index = position &+ distance
+        return index >= 0 && index < bytes.count ? bytes[index] : nil
+    }
+
+    func isNext(_ scalar: Unicode.Scalar, after distance: Int = 0) -> Bool {
+        peek(distance).map(Unicode.Scalar.init) == scalar
+    }
+
+    mutating func advance(_ count: Int = 1) {
+        position = min(position &+ count, bytes.count)
+    }
+
+    func place(from start: Int) -> Range<Int> {
+        start..<max(start, position)
+    }
+
+    func text(from start: Int) -> ArraySlice<UInt8> {
+        bytes.dropFirst(max(start, 0)).prefix(max(position &- start, 0))
     }
 
     func fault(_ reason: TOML.Parse.Error.Reason) -> TOML.Parse.Fault {
@@ -15,15 +31,14 @@ extension TOML.Parse.Document {
     }
 
     mutating func skip(_ scalar: Unicode.Scalar) -> Bool {
-        guard peek() == UInt8(ascii: scalar) else { return false }
-        position += 1
+        guard isNext(scalar) else { return false }
+        advance()
         return true
     }
 
     mutating func skip(three scalar: Unicode.Scalar) -> Bool {
-        let byte = UInt8(ascii: scalar)
-        guard peek() == byte, peek(1) == byte, peek(2) == byte else { return false }
-        position += 3
+        guard isNext(scalar), isNext(scalar, after: 1), isNext(scalar, after: 2) else { return false }
+        advance(3)
         return true
     }
 
@@ -32,22 +47,22 @@ extension TOML.Parse.Document {
     }
 
     mutating func skipSpace() {
-        while peek() == UInt8(ascii: " ") || peek() == UInt8(ascii: "\t") {
-            position += 1
+        while isNext(" ") || isNext("\t") {
+            advance()
         }
     }
 
     mutating func skipNewline() -> Bool {
         if skip("\n") { return true }
-        guard peek() == UInt8(ascii: "\r"), peek(1) == UInt8(ascii: "\n") else { return false }
-        position += 2
+        guard isNext("\r"), isNext("\n", after: 1) else { return false }
+        advance(2)
         return true
     }
 
     mutating func skipComment() {
-        guard peek() == UInt8(ascii: "#") else { return }
+        guard isNext("#") else { return }
         while let byte = peek(), Self.isText(byte) {
-            position += 1
+            advance()
         }
     }
 

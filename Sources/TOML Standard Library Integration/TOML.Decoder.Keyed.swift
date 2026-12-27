@@ -10,8 +10,8 @@ extension TOML.Decoder {
 extension TOML.Decoder.Keyed {
     internal func decoder(for key: some CodingKey) throws(DecodingError) -> TOML.Decoder {
         guard let value = table[TOML.Key(key.stringValue)] else {
-            throw .keyNotFound(
-                key,
+            throw DecodingError(
+                missing: key,
                 DecodingError.Context(
                     codingPath: codingPath,
                     debugDescription: "No value associated with key \(key.stringValue)."

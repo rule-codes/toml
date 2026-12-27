@@ -54,4 +54,55 @@ struct `TOML.Table Tests` {
         #expect(one.hashValue == two.hashValue)
         #expect(one != [.integer(1)])
     }
+
+    private static func nested(_ depth: Int) -> TOML.Value {
+        var value = TOML.Value.integer(1)
+        for index in 0..<depth {
+            value = index.isMultiple(of: 2) ? .array([value]) : .table(["a": value])
+        }
+        return value
+    }
+
+    @Test(arguments: [0, 31, 32, 40])
+    func `a copy of a table changes alone, however deep its values are`(_ depth: Int) {
+        let deep = Self.nested(depth)
+        var table: TOML.Table = ["a": .integer(1), "deep": deep]
+        let copy = table
+        table["a"] = .integer(2)
+        table["b"] = .integer(3)
+        #expect(copy.keys == ["a", "deep"])
+        #expect(copy["a"] == .integer(1))
+        #expect(table.keys == ["a", "deep", "b"])
+        #expect(table["a"] == .integer(2))
+        #expect(table["deep"] == deep)
+        table["b"] = nil
+        table["b"] = nil
+        #expect(table.keys == ["a", "deep"])
+        #expect(table != copy)
+        table["a"] = .integer(1)
+        #expect(table == copy)
+        #expect(table.hashValue == copy.hashValue)
+    }
+
+    @Test
+    func `a deep value outlives the table it was read from`() throws {
+        let depth = 100
+        let source = "a = " + String(repeating: "[{b = ", count: depth) + "1" + String(repeating: "}]", count: depth)
+        var value = try #require(try TOML.Parse.table(source)["a"])
+        for _ in 0..<depth {
+            value = try #require(value.array?.first?.table?["b"])
+        }
+        #expect(value == .integer(1))
+    }
+
+    @Test
+    func `values that differ in kind, length or keys are not equal`() {
+        #expect(TOML.Table() == [:])
+        #expect(["a": .array([])] as TOML.Table != ["a": .table([:])])
+        #expect(["a": .array([.integer(1)])] as TOML.Table != ["a": .integer(1)])
+        #expect(["a": .table([:])] as TOML.Table != ["a": .integer(1)])
+        #expect(["a": .array([.integer(1)])] as TOML.Table != ["a": .array([.integer(1), .integer(1)])])
+        #expect(["a": .integer(1)] as TOML.Table != ["b": .integer(1)])
+        #expect(["a": .integer(1)] as TOML.Table != ["a": .integer(1), "b": .integer(1)])
+    }
 }

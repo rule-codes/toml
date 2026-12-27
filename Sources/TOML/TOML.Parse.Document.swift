@@ -35,12 +35,12 @@ extension TOML.Parse.Document {
 
             case UInt8(ascii: "["):
                 let start = position
-                position += 1
+                advance()
                 let isElement = skip("[")
                 let path = try path()
                 try expect("]")
                 if isElement { try expect("]") }
-                let place = start..<position
+                let place = place(from: start)
                 table = isElement ? try tree.element(path, at: place) : try tree.header(path, at: place)
 
             default:
@@ -56,24 +56,29 @@ extension TOML.Parse.Document {
         try tree.set(try value(level: tree.level(of: table, under: path)), at: path, in: table)
     }
 
-    mutating func assignment() throws(TOML.Parse.Fault) -> [TOML.Parse.Part] {
+    mutating func assignment() throws(TOML.Parse.Fault) -> TOML.Parse.Path {
         let path = try path()
         try expect("=")
         skipSpace()
         return path
     }
 
-    private mutating func path() throws(TOML.Parse.Fault) -> [TOML.Parse.Part] {
-        var path: [TOML.Parse.Part] = []
-        repeat {
-            skipSpace()
-            let start = position
-            let isQuoted = peek() == UInt8(ascii: "\"") || peek() == UInt8(ascii: "'")
-            var key = try key()
-            if let respelling { key = respelling(key, isQuoted) }
-            path.append(.init(key: key, place: start..<position))
-            skipSpace()
-        } while skip(".")
+    private mutating func path() throws(TOML.Parse.Fault) -> TOML.Parse.Path {
+        var path = TOML.Parse.Path(last: try part())
+        while skip(".") {
+            path.append(try part())
+        }
         return path
+    }
+
+    private mutating func part() throws(TOML.Parse.Fault) -> TOML.Parse.Part {
+        skipSpace()
+        let start = position
+        let isQuoted = isNext("\"") || isNext("'")
+        var key = try key()
+        if let respelling { key = respelling(key, isQuoted) }
+        let part = TOML.Parse.Part(key: key, place: place(from: start))
+        skipSpace()
+        return part
     }
 }

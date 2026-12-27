@@ -103,9 +103,38 @@ struct `TOML.Source Tests` {
     }
 
     @Test
+    func `every quote too many belongs to the string at fault`() throws {
+        let document = "a = " + String(repeating: "\"", count: 3) + "x" + String(repeating: "\"", count: 9) + "\nb = 1\n"
+        let source = try TOML.Parse.source(document)
+        #expect(source.faults.map(\.location.description) == ["1:14"])
+        #expect(source.table["a"].map { text($0.range, of: document) } == "\"\"\"x" + String(repeating: "\"", count: 9))
+        #expect(source.table["b"] != nil)
+    }
+
+    @Test
     func `a source is read from bytes as from text`() throws {
         let source = try TOML.Parse.source("a = 1\n[b]\n".utf8.map(Byte.init(bitPattern:)))
         #expect(source.table.entries.map(\.key) == ["a", "b"])
         #expect(source.faults.isEmpty)
+    }
+
+    @Test
+    func `a deep item outlives the source it was read from`() throws {
+        let depth = 100
+        let opening = String(repeating: "[{b = ", count: depth)
+        let document = "a = " + opening + "1" + String(repeating: "}]", count: depth)
+        var item = try #require(try TOML.Parse.source(document).table["a"])
+        for _ in 0..<depth {
+            guard case .array(let items) = item.content, case .table(let table)? = items.first?.content else {
+                Issue.record("a level is lost")
+                return
+            }
+            item = try #require(table["b"])
+        }
+        #expect(text(item.range, of: document) == "1")
+        guard case .scalar(.integer(1)) = item.content else {
+            Issue.record("the innermost value is lost")
+            return
+        }
     }
 }

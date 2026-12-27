@@ -8,9 +8,9 @@ extension TOML.Value {
                 pending.append(contentsOf: zip(left, right))
 
             case (.table(let left), .table(let right)):
-                guard left.values.count == right.values.count else { return false }
-                for (key, value) in left.values {
-                    guard let other = right.values[key] else { return false }
+                guard left.content.keys.count == right.content.keys.count else { return false }
+                for (key, value) in left.content.values {
+                    guard let other = right[key] else { return false }
                     pending.append((value, other))
                 }
 
@@ -33,9 +33,9 @@ extension TOML.Value {
                 pending.append(contentsOf: array)
 
             case .table(let table):
-                hasher.combine(table.values.count)
-                for key in table.values.keys.sorted(by: { $0.text.utf8.lexicographicallyPrecedes($1.text.utf8) }) {
-                    guard let value = table.values[key] else { continue }
+                hasher.combine(table.keys.count)
+                for key in table.keys.sorted(by: { $0.text.utf8.lexicographicallyPrecedes($1.text.utf8) }) {
+                    guard let value = table[key] else { continue }
                     hasher.combine(key)
                     pending.append(value)
                 }

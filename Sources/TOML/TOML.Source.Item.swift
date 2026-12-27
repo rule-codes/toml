@@ -15,19 +15,14 @@ extension TOML.Source.Item {
         case .fault(let reason): .fault(reason)
         case .array(let items): .array(items)
         case .table(let table): .table(table)
-        case .tallArray(let array): .array(array.items)
-        case .tallTable(let table): .table(table.table)
+        case .tall(let container): container.content
         }
     }
 
     public var range: Text.Range { .init(octets: octets) }
 
-    var container: TOML.Container? {
-        switch held {
-        case .scalar, .fault, .array, .table: nil
-        case .tallArray(let array): array
-        case .tallTable(let table): table
-        }
+    var container: Container? {
+        if case .tall(let container) = held { container } else { nil }
     }
 }
 
@@ -45,8 +40,8 @@ extension TOML.Source.Item: TOML.Parse.Shape {
         for element in elements {
             below = max(below, element.height)
         }
-        guard below >= TOML.Container.height else { return .init(held: .array(elements), height: below + 1, octets: place) }
-        return .init(held: .tallArray(Elements(elements)), height: below, octets: place)
+        guard TOML.Value.isTall(above: below) else { return .init(held: .array(elements), height: below &+ 1, octets: place) }
+        return .init(held: .tall(.array(Elements(elements))), height: below, octets: place)
     }
 
     static func table(_ members: TOML.Source.Table, at place: Range<Int>) -> Self {
@@ -54,8 +49,8 @@ extension TOML.Source.Item: TOML.Parse.Shape {
         for entry in members.entries {
             below = max(below, entry.item.height)
         }
-        guard below >= TOML.Container.height else { return .init(held: .table(members), height: below + 1, octets: place) }
-        return .init(held: .tallTable(Subtable(members)), height: below, octets: place)
+        guard TOML.Value.isTall(above: below) else { return .init(held: .table(members), height: below &+ 1, octets: place) }
+        return .init(held: .tall(.table(Subtable(members))), height: below, octets: place)
     }
 
     static func members(_ definition: TOML.Source.Table.Definition) -> TOML.Source.Table {

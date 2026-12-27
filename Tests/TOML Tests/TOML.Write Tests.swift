@@ -59,4 +59,50 @@ struct `TOML.Write Tests` {
         let late = try Calendar.Gregorian.Date(year: Calendar.Gregorian.Year(10_000), month: january, day: 1)
         #expect(throws: TOML.Write.Error.year(late.year)) { try TOML.Write.text(["a": .localDate(late)]) }
     }
+
+    @Test
+    func `sections keep the order of their keys at every level`() throws {
+        let table: TOML.Table = [
+            "x": .integer(1),
+            "a": .table(["b": .table(["k": .integer(1)]), "c": .array([.table(["k": .integer(2)]), .table(["k": .integer(3)])])]),
+            "d": .table(["e": .array([.table([:]), .integer(4)])]),
+        ]
+        let text = """
+            x = 1
+
+            [a]
+
+            [a.b]
+            k = 1
+
+            [[a.c]]
+            k = 2
+
+            [[a.c]]
+            k = 3
+
+            [d]
+            e = [{}, 4]
+
+            """
+        #expect(try TOML.Write.text(table) == text)
+        #expect(try TOML.Parse.table(text) == table)
+    }
+
+    @Test
+    func `each character a string may not hold is escaped, and a key is quoted where it must be`() throws {
+        let table: TOML.Table = [
+            "": .string("\u{0}\u{F}\u{10}\u{1F} \u{7E}\u{7F}\u{80}"),
+            "a-B_9": .string("\t\r\n\\\""),
+            "\u{e9}.x": .array([.boolean(true), .boolean(false), .array([]), .table([:])]),
+        ]
+        let text = #"""
+            "" = "\u0000\u000F\u0010\u001F ~\u007F\#u{80}"
+            a-B_9 = "\t\r\n\\\""
+            "\#u{e9}.x" = [true, false, [], {}]
+
+            """#
+        #expect(try TOML.Write.text(table) == text)
+        #expect(try TOML.Parse.table(text) == table)
+    }
 }

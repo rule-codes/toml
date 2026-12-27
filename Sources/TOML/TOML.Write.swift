@@ -17,25 +17,28 @@ extension TOML.Write {
                 text += header + "\n"
             }
             let table = section.table
-            let inline = table.keys.lastIndex { !isSection(table[$0]) }.map { $0 + 1 } ?? 0
-            for key in table.keys.prefix(inline) {
+            var lines = table.keys
+            var sections: [TOML.Key] = []
+            while let key = lines.last, isSection(table[key]) {
+                sections.append(key)
+                _ = lines.popLast()
+            }
+            for key in lines {
                 guard let value = table[key] else { continue }
                 text += self.key(key) + " = "
                 try write(value, into: &text)
                 text += "\n"
             }
-            var sections: [Section] = []
-            for key in table.keys.dropFirst(inline) {
+            for key in sections {
                 let name = section.name + (section.name.isEmpty ? "" : ".") + self.key(key)
                 if let child = table[key]?.table {
-                    sections.append(Section(table: child, name: name, header: "[" + name + "]"))
+                    pending.append(Section(table: child, name: name, header: "[" + name + "]"))
                 }
-                for element in table[key]?.array ?? [] {
+                for element in (table[key]?.array ?? []).reversed() {
                     guard let child = element.table else { continue }
-                    sections.append(Section(table: child, name: name, header: "[[" + name + "]]"))
+                    pending.append(Section(table: child, name: name, header: "[[" + name + "]]"))
                 }
             }
-            pending.append(contentsOf: sections.reversed())
         }
     }
 

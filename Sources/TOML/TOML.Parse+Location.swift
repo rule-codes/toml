@@ -6,19 +6,15 @@ extension TOML.Parse {
         of path: [TOML.Step],
         in bytes: some Swift::Collection<Byte>,
         limits: TOML.Limits = .default
-    ) -> Text.Location? {
+    ) throws(TOML.Parse.Error) -> Text.Location {
         let octets = bytes.map(\.bitPattern)
-        do throws(Error) {
-            let source = try source(octets: octets, limits: limits)
-            guard source.faults.isEmpty else { return nil }
-            return location(at: source.offset(of: path), in: octets)
-        } catch {
-            return nil
-        }
+        let source = try source(octets: octets, limits: limits)
+        if let fault = source.faults.first { throw fault }
+        return location(at: source.offset(of: path), in: octets)
     }
 
     static func location(at offset: Int, in octets: [UInt8]) -> Text.Location {
-        let read = octets.prefix(offset).map(Byte.init(bitPattern:))
+        let read = octets.prefix(max(offset, 0)).map(Byte.init(bitPattern:))
         return Text.Location(of: read.endIndex, in: read[...])
     }
 }
@@ -31,7 +27,7 @@ extension TOML.Source {
             let next: Item? =
                 switch (step, content) {
                 case (.key(let key), .table(let table)): table[key]
-                case (.index(let index), .array(let items)) where items.indices.contains(index): items[index]
+                case (.index(let index), .array(let items)): index < 0 ? nil : items.dropFirst(index).first
                 default: nil
                 }
             guard let next else { break }

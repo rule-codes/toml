@@ -1,4 +1,8 @@
 extension TOML.Value {
+    static var tallest: UInt8 { 32 }
+
+    static func isTall(above below: UInt8) -> Bool { below >= tallest }
+
     var height: UInt8 {
         switch self {
         case .array(let array): array.height
@@ -7,10 +11,10 @@ extension TOML.Value {
         }
     }
 
-    var container: TOML.Container? {
+    var container: Container? {
         switch self {
-        case .array(let array): array.tall
-        case .table(let table): table.tall
+        case .array(let array): array.tall.map(Container.array)
+        case .table(let table): table.tall.map(Container.table)
         case .string, .integer, .float, .boolean, .dateTime, .localDateTime, .localDate, .localTime: nil
         }
     }

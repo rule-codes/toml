@@ -1,6 +1,6 @@
 extension TOML.Array {
-    // SAFETY: the elements are set once and dropped only in `deinit`.
-    final class Storage: TOML.Container, @unchecked Sendable {
+    // SAFETY: only `surrender(to:)` writes the elements, and its caller holds the last reference: `deinit`, or a check by `TOML.isOwned(_:)`.
+    final class Storage: @unchecked Sendable {
         private(set) var elements: [TOML.Value]
 
         init(_ elements: [TOML.Value]) {
@@ -8,15 +8,18 @@ extension TOML.Array {
         }
 
         deinit {
-            release()
+            var pending: [TOML.Value.Container] = []
+            surrender(to: &pending)
+            TOML.Value.Container.release(&pending)
         }
+    }
+}
 
-        override func surrender(to pending: inout [TOML.Container]) {
-            super.surrender(to: &pending)
-            for element in elements {
-                if let container = element.container { pending.append(container) }
-            }
-            elements = []
+extension TOML.Array.Storage {
+    func surrender(to pending: inout [TOML.Value.Container]) {
+        for element in elements {
+            if let container = element.container { pending.append(container) }
         }
+        elements = []
     }
 }

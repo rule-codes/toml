@@ -5,8 +5,11 @@ extension TOML.Parse.Plain {
         let sign = isNegative ? "-" : ""
         let body = bytes.dropFirst(isNegative || bytes.first == UInt8(ascii: "+") ? 1 : 0)
         let whole = body.prefix { $0 != UInt8(ascii: ".") && !Self.isExponent($0) }
-        guard whole.count == 1 || whole.first != UInt8(ascii: "0") else { throw .invalidValue }
-        guard whole.count < body.count else { return try integer(body, sign: sign, radix: 10) }
+        let isPadded = whole.count > 1 && whole.first == UInt8(ascii: "0")
+        if whole.count == body.count {
+            guard !isPadded else { throw .invalidValue }
+            return try integer(body, sign: sign, radix: 10)
+        }
 
         var text = sign + (try digits(whole, radix: 10))
         var rest = body.dropFirst(whole.count)
@@ -24,7 +27,7 @@ extension TOML.Parse.Plain {
             }
             text += try digits(rest, radix: 10)
         }
-        guard let value = Double(text) else { throw .invalidValue }
+        guard !isPadded, let value = Double(text) else { throw .invalidValue }
         return .float(value)
     }
 

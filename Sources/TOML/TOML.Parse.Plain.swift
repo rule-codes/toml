@@ -27,7 +27,7 @@ extension TOML.Parse.Plain {
     }
 
     private func starts(digits count: Int, before mark: Unicode.Scalar) -> Bool {
-        bytes.dropFirst(count).first == UInt8(ascii: mark)
+        bytes.dropFirst(count).first.map(Unicode.Scalar.init) == mark
             && bytes.prefix(count).allSatisfy(ASCII.Classification.isDigit)
     }
 }

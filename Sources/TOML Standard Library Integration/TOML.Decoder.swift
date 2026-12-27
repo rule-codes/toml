@@ -51,8 +51,8 @@ extension TOML.Decoder {
     }
 
     internal func mismatch<T>(_ type: T.Type) -> DecodingError {
-        .typeMismatch(
-            type,
+        DecodingError(
+            mismatched: type,
             DecodingError.Context(
                 codingPath: codingPath,
                 debugDescription: "Expected to decode \(type) but found \(kind) instead."
@@ -78,8 +78,8 @@ extension TOML.Decoder {
     internal func integer<T: FixedWidthInteger>(_ type: T.Type) throws(DecodingError) -> T {
         guard case .integer(let integer) = value else { throw mismatch(type) }
         guard let exact = T(exactly: integer) else {
-            throw .dataCorrupted(
-                DecodingError.Context(
+            throw DecodingError(
+                corrupted: DecodingError.Context(
                     codingPath: codingPath,
                     debugDescription: "The integer \(integer) does not fit in \(type)."
                 )
@@ -105,8 +105,8 @@ extension TOML.Decoder {
     }
 
     private func inexact<T>(_ number: Swift::String, _ type: T.Type) -> DecodingError {
-        .dataCorrupted(
-            DecodingError.Context(codingPath: codingPath, debugDescription: "The number \(number) does not fit in \(type).")
+        DecodingError(
+            corrupted: DecodingError.Context(codingPath: codingPath, debugDescription: "The number \(number) does not fit in \(type).")
         )
     }
 }
@@ -134,8 +134,8 @@ extension TOML.Decoder {
         } catch let error as DecodingError {
             throw error
         } catch {
-            throw .dataCorrupted(
-                DecodingError.Context(
+            throw DecodingError(
+                corrupted: DecodingError.Context(
                     codingPath: codingPath,
                     debugDescription:
                         "\(type) threw an error that was not a DecodingError; "
@@ -150,14 +150,14 @@ extension TOML.Decoder {
 extension TOML.Decoder {
     internal static func located(
         _ error: DecodingError,
-        _ location: ([TOML.Step]) -> Text.Location?
-    ) -> DecodingError {
-        func placed(_ context: DecodingError.Context) -> DecodingError.Context {
+        _ location: ([TOML.Step]) throws(DecodingError) -> Text.Location
+    ) throws(DecodingError) -> DecodingError {
+        func placed(_ context: DecodingError.Context) throws(DecodingError) -> DecodingError.Context {
             let steps = context.codingPath.map { key -> TOML.Step in
                 if let position = key as? TOML.Position, let index = position.intValue { return .index(index) }
                 return .key(TOML.Key(key.stringValue))
             }
-            guard let location = location(steps) else { return context }
+            let location = try location(steps)
             return DecodingError.Context(
                 codingPath: context.codingPath,
                 debugDescription: "\(location): \(context.debugDescription)",
@@ -165,10 +165,10 @@ extension TOML.Decoder {
             )
         }
         switch error {
-        case .typeMismatch(let type, let context): return .typeMismatch(type, placed(context))
-        case .valueNotFound(let type, let context): return .valueNotFound(type, placed(context))
-        case .keyNotFound(let key, let context): return .keyNotFound(key, placed(context))
-        case .dataCorrupted(let context): return .dataCorrupted(placed(context))
+        case .typeMismatch(let type, let context): return try DecodingError(mismatched: type, placed(context))
+        case .valueNotFound(let type, let context): return try DecodingError(missing: type, placed(context))
+        case .keyNotFound(let key, let context): return try DecodingError(missing: key, placed(context))
+        case .dataCorrupted(let context): return try DecodingError(corrupted: placed(context))
         @unknown default: return error
         }
     }

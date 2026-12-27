@@ -4,15 +4,17 @@ extension TOML.Parse.Tree {
         let level: UInt
         var place: Range<Int>
         let name: Range<Int>
-        var keys: [TOML.Key] = []
+        var target: Int
+        var members: [(key: TOML.Key, node: Int)] = []
         var children: [TOML.Key: Int] = [:]
         var elements: [Int] = []
 
-        init(_ kind: Kind, level: UInt, at place: Range<Int>, name: Range<Int>) {
+        init(_ kind: Kind, level: UInt, at place: Range<Int>, name: Range<Int>, target: Int) {
             self.kind = kind
             self.level = level
             self.place = place
             self.name = name
+            self.target = target
         }
     }
 }

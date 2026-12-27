@@ -52,7 +52,9 @@
         func `finding the place of a value parses the document`() {
             let bytes = "a = 1".utf8.map(Byte.init(bitPattern:))
             Self.record("TOML.Parse.location(of:in:limits:)", expected: 19) {
-                Benchmark.consume(TOML.Parse.location(of: [.key("a")], in: bytes))
+                do throws(TOML.Parse.Error) {
+                    Benchmark.consume(try TOML.Parse.location(of: [.key("a")], in: bytes))
+                } catch {}
             }
         }
     }

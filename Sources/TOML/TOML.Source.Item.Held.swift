@@ -4,7 +4,6 @@ extension TOML.Source.Item {
         case fault(TOML.Parse.Error.Reason)
         case array([TOML.Source.Item])
         case table(TOML.Source.Table)
-        case tallArray(Elements)
-        case tallTable(Subtable)
+        case tall(Container)
     }
 }

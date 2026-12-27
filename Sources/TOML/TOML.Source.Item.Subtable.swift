@@ -1,6 +1,6 @@
 extension TOML.Source.Item {
-    // SAFETY: the table is set once and dropped only in `deinit`.
-    final class Subtable: TOML.Container, @unchecked Sendable {
+    // SAFETY: only `surrender(to:)` writes the table, and its caller holds the last reference: `deinit`, or a check by `TOML.isOwned(_:)`.
+    final class Subtable: @unchecked Sendable {
         private(set) var table: TOML.Source.Table
 
         init(_ table: TOML.Source.Table) {
@@ -8,15 +8,18 @@ extension TOML.Source.Item {
         }
 
         deinit {
-            release()
+            var pending: [TOML.Source.Item.Container] = []
+            surrender(to: &pending)
+            TOML.Source.Item.Container.release(&pending)
         }
+    }
+}
 
-        override func surrender(to pending: inout [TOML.Container]) {
-            super.surrender(to: &pending)
-            for entry in table.entries {
-                if let container = entry.item.container { pending.append(container) }
-            }
-            table.entries = []
+extension TOML.Source.Item.Subtable {
+    func surrender(to pending: inout [TOML.Source.Item.Container]) {
+        for entry in table.entries {
+            if let container = entry.item.container { pending.append(container) }
         }
+        table.entries = []
     }
 }

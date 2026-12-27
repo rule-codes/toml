@@ -1,24 +1,29 @@
 extension TOML.Table {
-    // SAFETY: the table changes its storage only while it is the only holder of it.
-    final class Storage: TOML.Container, @unchecked Sendable {
-        var keys: [TOML.Key]
-        var values: [TOML.Key: TOML.Value]
+    // SAFETY: only `set(_:for:)` and `surrender(to:)` write the content, and their caller holds the last reference: `deinit`, or a check by `TOML.isOwned(_:)`.
+    final class Storage: @unchecked Sendable {
+        private(set) var content: Content
 
-        init(keys: [TOML.Key], values: [TOML.Key: TOML.Value]) {
-            self.keys = keys
-            self.values = values
+        init(_ content: Content) {
+            self.content = content
         }
 
         deinit {
-            release()
+            var pending: [TOML.Value.Container] = []
+            surrender(to: &pending)
+            TOML.Value.Container.release(&pending)
         }
+    }
+}
 
-        override func surrender(to pending: inout [TOML.Container]) {
-            super.surrender(to: &pending)
-            for value in values.values {
-                if let container = value.container { pending.append(container) }
-            }
-            values = [:]
+extension TOML.Table.Storage {
+    func set(_ value: TOML.Value?, for key: TOML.Key) {
+        content.set(value, for: key)
+    }
+
+    func surrender(to pending: inout [TOML.Value.Container]) {
+        for value in content.values.values {
+            if let container = value.container { pending.append(container) }
         }
+        content = TOML.Table.Content()
     }
 }

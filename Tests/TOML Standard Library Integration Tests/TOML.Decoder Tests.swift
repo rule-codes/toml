@@ -262,6 +262,39 @@ private struct Paths: Decodable {
     }
 }
 
+private struct Listed: Decodable {
+    init(from decoder: any Decoder) throws {
+        var container = try decoder.unkeyedContainer()
+        _ = try container.decode(Int.self)
+        _ = try container.decode(Int.self)
+    }
+}
+
+private struct Empty: Decodable {}
+
+private struct Refusal: Swift.Error, Equatable {}
+
+private struct Refusing: Decodable {
+    init(from _: any Decoder) throws { throw Refusal() }
+}
+
+private func context(of error: DecodingError) -> DecodingError.Context? {
+    switch error {
+    case .typeMismatch(_, let context), .valueNotFound(_, let context), .keyNotFound(_, let context): context
+    case .dataCorrupted(let context): context
+    @unknown default: nil
+    }
+}
+
+private func complaint<T: Decodable>(_ type: T.Type, _ value: TOML.Value) -> String? {
+    do throws(DecodingError) {
+        _ = try value.decode(type)
+        return nil
+    } catch {
+        return context(of: error)?.debugDescription
+    }
+}
+
 private let expected = [
     "true", "s", "1.5", "2.5", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
 ]
@@ -371,5 +404,74 @@ struct `TOML.Decoder Tests` {
     @Test
     func `a key of a coding path can be made again from its text or index`() throws {
         #expect(try TOML.decode([String: [Paths]].self, from: "a = [1]")["a"]?.count == 1)
+    }
+
+    @Test(arguments: [
+        ("a = \"s\"", "a string"), ("a = 1", "an integer"), ("a = 1.5", "a float"),
+        ("a = 1979-05-27T07:32:00Z", "an offset date-time"), ("a = 1979-05-27T07:32:00", "a local date-time"),
+        ("a = 1979-05-27", "a local date"), ("a = 07:32:00", "a local time"), ("a = [1]", "an array"),
+        ("a = {b = 1}", "a table"),
+    ])
+    func `a mismatch says what was asked and what was found`(_ entry: (text: String, kind: String)) throws {
+        let value = try #require(try TOML.Parse.table(entry.text)["a"])
+        #expect(complaint(Bool.self, value) == "Expected to decode Bool but found \(entry.kind) instead.")
+        #expect(complaint(Int.self, .boolean(true)) == "Expected to decode Int but found a boolean instead.")
+    }
+
+    @Test
+    func `a value of another kind is refused by each type and container`() {
+        #expect(complaint(Double.self, .string("1"))?.hasPrefix("Expected to decode Double") == true)
+        #expect(complaint([String: Int].self, .integer(1))?.hasSuffix("found an integer instead.") == true)
+        #expect(complaint([Int].self, .integer(1))?.hasSuffix("found an integer instead.") == true)
+        #expect(complaint(IETF.RFC.`3339`.DateTime.self, .integer(1))?.hasSuffix("found an integer instead.") == true)
+        #expect(complaint(Calendar.Gregorian.Moment.self, .integer(1))?.hasSuffix("found an integer instead.") == true)
+        #expect(complaint(Calendar.Gregorian.Date.self, .integer(1))?.hasSuffix("found an integer instead.") == true)
+        #expect(complaint(TOML.Time.self, .integer(1))?.hasSuffix("found an integer instead.") == true)
+    }
+
+    @Test
+    func `an error says which number, key or element is missing or too large`() {
+        #expect(complaint(Int8.self, .integer(128)) == "The integer 128 does not fit in Int8.")
+        #expect(complaint(Int8.self, .integer(127)) == nil)
+        #expect(complaint(Float.self, .float(1e300)) == "The number 1e+300 does not fit in Float.")
+        #expect(complaint(Float.self, .integer(16_777_217)) == "The number 16777217 does not fit in Float.")
+        #expect(complaint(Flag.self, .integer(1)) == "Expected to decode Bool but found an integer instead.")
+        #expect(complaint(Parent.self, .table([:])) == "No value associated with key super.")
+        #expect(complaint(Listed.self, .array([.integer(1)])) == "Unkeyed container is at end: 1 element(s) available.")
+        #expect(Failure.of([String: Listed].self, "a = [1]") == Failure(path: ["a", "1"], place: "1:5"))
+    }
+
+    @Test
+    func `a float that is not finite is read in single precision too`() throws {
+        let value = try TOML.decode([String: Float].self, from: "a = inf\nb = -inf\n")
+        #expect(value == ["a": .infinity, "b": -.infinity])
+    }
+
+    @Test
+    func `an error of the type itself is kept beneath the one that names its place`() throws {
+        let error = #expect(throws: DecodingError.self) { try TOML.decode([String: Refusing].self, from: "a = 1") }
+        let context = try #require(error.flatMap(context(of:)))
+        #expect(
+            context.debugDescription
+                == "1:5: Refusing threw an error that was not a DecodingError; it is preserved as the underlying error."
+        )
+        #expect((context.underlyingError as? TOML.Decode.Error)?.underlying as? Refusal == Refusal())
+    }
+
+    @Test
+    func `a text that is not TOML is an error that says so`() throws {
+        let error = #expect(throws: DecodingError.self) { try TOML.decode([String: Int].self, from: "a = ") }
+        let context = try #require(error.flatMap(context(of:)))
+        #expect(context.debugDescription == "The given data was not valid TOML: 1:5: the document ends too early")
+        #expect(context.codingPath.isEmpty)
+    }
+
+    @Test
+    func `values nest 128 deep unless the caller allows more`() throws {
+        let text = "a = " + String(repeating: "[", count: 128) + String(repeating: "]", count: 128)
+        #expect(throws: Never.self) { try TOML.decode(Empty.self, from: text) }
+        let deeper = "a = " + String(repeating: "[", count: 129) + String(repeating: "]", count: 129)
+        #expect(throws: DecodingError.self) { try TOML.decode(Empty.self, from: deeper) }
+        #expect(throws: Never.self) { try TOML.decode(Empty.self, from: deeper, limits: .default) }
     }
 }

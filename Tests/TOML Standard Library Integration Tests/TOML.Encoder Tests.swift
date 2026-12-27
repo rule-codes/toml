@@ -186,6 +186,26 @@ private struct Gap: Encodable {
     }
 }
 
+private struct Refusal: Swift.Error, Equatable {}
+
+private struct Written: Encodable {
+    let write: @Sendable (any Encoder) throws -> Void
+
+    func encode(to encoder: any Encoder) throws { try write(encoder) }
+}
+
+private func complaint(_ value: some Encodable) -> EncodingError.Context? {
+    do throws(EncodingError) {
+        _ = try TOML.encode(value)
+        return nil
+    } catch {
+        switch error {
+        case .invalidValue(_, let context): return context
+        @unknown default: return nil
+        }
+    }
+}
+
 @Suite
 struct `TOML.Encoder Tests` {
     private static func path<T: Encodable>(refusing value: T) -> [String]? {
@@ -310,5 +330,70 @@ struct `TOML.Encoder Tests` {
     @Test
     func `an unkeyed container cannot hold nil`() {
         #expect(throws: EncodingError.self) { try TOML.Table(encoding: Gap()) }
+    }
+
+    @Test
+    func `a container asked for again goes on where it was`() throws {
+        let value = Written { encoder in
+            var first = encoder.container(keyedBy: Name.self)
+            try first.encode(1, forKey: .int)
+            var second = encoder.container(keyedBy: Name.self)
+            try second.encode(2, forKey: .uint)
+            try second.encode(3, forKey: .int)
+            var list = second.nestedUnkeyedContainer(forKey: .list)
+            try list.encode(4)
+            var rest = second.nestedUnkeyedContainer(forKey: .list)
+            try rest.encode(5)
+        }
+        #expect(try TOML.encode(value) == "int = 3\nuint = 2\nlist = [4, 5]\n")
+    }
+
+    @Test
+    func `a key set to nil after a value goes, and a nested container knows its path`() throws {
+        let value = Written { encoder in
+            var container = encoder.container(keyedBy: Name.self)
+            #expect(container.codingPath.map(\.stringValue) == ["a"])
+            try container.encode(1, forKey: .int)
+            try container.encode(2, forKey: .uint)
+            try container.encodeNil(forKey: .int)
+        }
+        #expect(try TOML.encode(["a": value]) == "[a]\nuint = 2\n")
+    }
+
+    @Test
+    func `a value that writes nothing is an empty table`() throws {
+        #expect(try TOML.encode(Written { _ in }).isEmpty)
+        #expect(try TOML.encode(["a": Written { _ in }]) == "[a]\n")
+    }
+
+    @Test
+    func `single precision floats that are not finite are held`() throws {
+        #expect(try TOML.encode(["a": [Float.infinity, -.infinity, .nan]]) == "a = [inf, -inf, nan]\n")
+    }
+
+    @Test
+    func `tables stand last and an empty array in its line`() throws {
+        let value = Written { encoder in
+            var container = encoder.container(keyedBy: Name.self)
+            _ = container.nestedUnkeyedContainer(forKey: .list)
+            try container.encode(["x": 1], forKey: .parent)
+            try container.encode(1, forKey: .int)
+        }
+        #expect(try TOML.encode(value) == "list = []\nint = 1\n\n[parent]\nx = 1\n")
+    }
+
+    @Test
+    func `an error says what TOML cannot hold`() throws {
+        #expect(complaint(["a": UInt64.max])?.debugDescription == "A TOML integer has 64 bits and a sign: 18446744073709551615 does not fit.")
+        #expect(complaint(["a": Int64.max]) == nil)
+        #expect(complaint(["a": [Int?.none]])?.debugDescription == "A TOML array cannot hold nil.")
+        #expect(complaint(1)?.debugDescription == "A TOML document is a table.")
+        let refused = complaint(["a": Written { _ in throw Refusal() }])
+        #expect(refused?.codingPath.map(\.stringValue) == ["a"])
+        #expect(refused?.underlyingError as? Refusal == Refusal())
+        #expect(refused?.debugDescription == "Written threw an error that was not an EncodingError; it is preserved as the underlying error.")
+        let late = try Calendar.Gregorian.Date(year: Calendar.Gregorian.Year(10_000), month: Calendar.Gregorian.Month(1), day: 1)
+        #expect(complaint(["a": late])?.debugDescription.hasPrefix("TOML has no text for this value: ") == true)
+        #expect(complaint(["a": late])?.underlyingError as? TOML.Write.Error == .year(late.year))
     }
 }

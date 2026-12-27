@@ -10,10 +10,10 @@ extension TOML {
             for element in elements {
                 below = Swift::max(below, element.height)
             }
-            let isTall = below >= TOML.Container.height
+            let isTall = TOML.Value.isTall(above: below)
             plain = isTall ? [] : elements
             tall = isTall ? Storage(elements) : nil
-            height = isTall ? below : below + 1
+            height = isTall ? below : below &+ 1
         }
     }
 }
@@ -26,6 +26,8 @@ extension TOML.Array: RandomAccessCollection {
     public var startIndex: Int { 0 }
 
     public var endIndex: Int { elements.count }
+
+    public func makeIterator() -> IndexingIterator<[TOML.Value]> { elements.makeIterator() }
 
     public subscript(position: Int) -> TOML.Value { elements[position] }
 }

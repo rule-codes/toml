@@ -45,33 +45,35 @@ extension TOML.Encoder {
 
     internal func integer<T: FixedWidthInteger>(_ value: T) throws(EncodingError) {
         guard let exact = Int64(exactly: value) else {
-            throw .invalidValue(
-                value,
-                EncodingError.Context(
-                    codingPath: codingPath,
-                    debugDescription: "A TOML integer has 64 bits and a sign: \(value) does not fit."
-                )
+            throw EncodingError(
+                refusing: value,
+                at: codingPath,
+                because: "A TOML integer has 64 bits and a sign: \(value) does not fit."
             )
         }
         set(.integer(exact))
     }
 
     private func moment(_ value: TOML.Value) throws(EncodingError) {
-        var table = TOML.Table()
-        table["value"] = value
+        _ = try Self.text(of: ["value": value], for: value, at: codingPath)
+        set(value)
+    }
+
+    internal static func text(
+        of table: TOML.Table,
+        for value: some Any,
+        at codingPath: [any CodingKey]
+    ) throws(EncodingError) -> Swift::String {
         do throws(TOML.Write.Error) {
-            _ = try TOML.Write.text(table)
+            return try TOML.Write.text(table)
         } catch {
-            throw .invalidValue(
-                value,
-                EncodingError.Context(
-                    codingPath: codingPath,
-                    debugDescription: "TOML has no text for this date or time: \(error)",
-                    underlyingError: error
-                )
+            throw EncodingError(
+                refusing: value,
+                at: codingPath,
+                because: "TOML has no text for this value: \(error)",
+                underlying: error
             )
         }
-        set(value)
     }
 
     internal func encoded<T: Swift.Encodable>(_ value: T) throws(EncodingError) {
@@ -84,15 +86,11 @@ extension TOML.Encoder {
         } catch let error as EncodingError {
             throw error
         } catch {
-            throw .invalidValue(
-                value,
-                EncodingError.Context(
-                    codingPath: codingPath,
-                    debugDescription:
-                        "\(T.self) threw an error that was not an EncodingError; "
-                        + "it is preserved as the underlying error.",
-                    underlyingError: error
-                )
+            throw EncodingError(
+                refusing: value,
+                at: codingPath,
+                because: "\(T.self) threw an error that was not an EncodingError; it is preserved as the underlying error.",
+                underlying: error
             )
         }
     }
@@ -116,12 +114,10 @@ extension TOML.Encoder {
             for (index, node) in elements.nodes.enumerated() {
                 let element = child(node, at: TOML.Position.index(index))
                 guard let value = try element.value() else {
-                    throw .invalidValue(
-                        Any?.none as Any,
-                        EncodingError.Context(
-                            codingPath: element.codingPath,
-                            debugDescription: "A TOML array cannot hold nil."
-                        )
+                    throw EncodingError(
+                        refusing: Any?.none as Any,
+                        at: element.codingPath,
+                        because: "A TOML array cannot hold nil."
                     )
                 }
                 array.append(value)
