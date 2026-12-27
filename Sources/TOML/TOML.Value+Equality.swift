@@ -34,8 +34,10 @@ extension TOML.Value {
 
             case .table(let table):
                 hasher.combine(table.keys.count)
-                for key in table.keys.sorted(by: { $0.text.utf8.lexicographicallyPrecedes($1.text.utf8) }) {
-                    guard let value = table[key] else { continue }
+                let entries = table.content.values.sorted {
+                    $0.key.text.utf8.lexicographicallyPrecedes($1.key.text.utf8)
+                }
+                for (key, value) in entries {
                     hasher.combine(key)
                     pending.append(value)
                 }

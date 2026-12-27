@@ -22,46 +22,37 @@ extension TOML.Write {
             case .value(.table(let table)):
                 var pieces: [Piece] = [.text("{")]
                 for (index, key) in table.keys.enumerated() {
-                    guard let value = table[key] else { continue }
-                    pieces += [.text((index > 0 ? ", " : "") + self.key(key) + " = "), .value(value)]
+                    if let value = table[key] {
+                        pieces += [.text((index > 0 ? ", " : "") + self.key(key) + " = "), .value(value)]
+                    }
                 }
                 pieces.append(.text("}"))
                 pending.append(contentsOf: pieces.reversed())
 
-            case .value(let value):
-                try scalar(value, into: &text)
+            case .value(.string(let string)):
+                text += quoted(string)
+
+            case .value(.integer(let integer)):
+                text += String(integer)
+
+            case .value(.float(let float)):
+                text += float.isNaN ? (float.sign == .minus ? "-nan" : "nan") : float.description
+
+            case .value(.boolean(let boolean)):
+                text += boolean ? "true" : "false"
+
+            case .value(.dateTime(let value)):
+                text += value.description
+
+            case .value(.localDateTime(let moment)):
+                text += try stamp(moment)
+
+            case .value(.localDate(let date)):
+                text += try day(date)
+
+            case .value(.localTime(let time)):
+                text += IETF.RFC.`3339`.PartialTime(time).description
             }
-        }
-    }
-
-    private static func scalar(_ value: TOML.Value, into text: inout String) throws(TOML.Write.Error) {
-        switch value {
-        case .string(let string):
-            text += quoted(string)
-
-        case .integer(let integer):
-            text += String(integer)
-
-        case .float(let float):
-            text += float.isNaN ? (float.sign == .minus ? "-nan" : "nan") : float.description
-
-        case .boolean(let boolean):
-            text += boolean ? "true" : "false"
-
-        case .dateTime(let value):
-            text += value.description
-
-        case .localDateTime(let moment):
-            text += try stamp(moment)
-
-        case .localDate(let date):
-            text += try day(date)
-
-        case .localTime(let time):
-            text += IETF.RFC.`3339`.PartialTime(time).description
-
-        case .array, .table:
-            break
         }
     }
 

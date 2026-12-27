@@ -30,6 +30,14 @@ struct `TOML.Array Tests` {
         #expect(deep == Self.nested(depth))
     }
 
+    @Test
+    func `an array nested 100,000 deep that no table holds is freed`() {
+        var value: TOML.Value? = Self.nested(100_000)
+        #expect(value?.array?.count == 1)
+        value = nil
+        #expect(value == nil)
+    }
+
     #if os(macOS) || os(Linux) || os(Windows)
         @Test
         func `an index at the end of an array stops the process`() async {

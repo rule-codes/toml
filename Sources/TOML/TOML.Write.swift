@@ -24,10 +24,11 @@ extension TOML.Write {
                 _ = lines.popLast()
             }
             for key in lines {
-                guard let value = table[key] else { continue }
-                text += self.key(key) + " = "
-                try write(value, into: &text)
-                text += "\n"
+                if let value = table[key] {
+                    text += self.key(key) + " = "
+                    try write(value, into: &text)
+                    text += "\n"
+                }
             }
             for key in sections {
                 let name = section.name + (section.name.isEmpty ? "" : ".") + self.key(key)
@@ -35,8 +36,9 @@ extension TOML.Write {
                     pending.append(Section(table: child, name: name, header: "[" + name + "]"))
                 }
                 for element in (table[key]?.array ?? []).reversed() {
-                    guard let child = element.table else { continue }
-                    pending.append(Section(table: child, name: name, header: "[[" + name + "]]"))
+                    if let child = element.table {
+                        pending.append(Section(table: child, name: name, header: "[[" + name + "]]"))
+                    }
                 }
             }
         }
