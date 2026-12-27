@@ -31,4 +31,27 @@ struct `TOML.Table Tests` {
         #expect(TOML.Key("\u{e9}") != TOML.Key("e\u{301}"))
         #expect(TOML.Key("a b").description == "a b")
     }
+
+    @Test
+    func `a key of a tall table set to nil goes`() {
+        var tall = TOML.Value.integer(1)
+        for _ in 0..<40 {
+            tall = .array([tall])
+        }
+        var table: TOML.Table = ["a": .integer(1)]
+        table["b"] = tall
+        table["c"] = .integer(3)
+        table["b"] = nil
+        #expect(table.keys == ["a", "c"])
+        #expect(table["b"] == nil)
+    }
+
+    @Test
+    func `arrays with the same elements are equal and hash alike`() {
+        let one: TOML.Array = [.integer(1), .array([.integer(2)])]
+        let two: TOML.Array = [.integer(1), .array([.integer(2)])]
+        #expect(one == two)
+        #expect(one.hashValue == two.hashValue)
+        #expect(one != [.integer(1)])
+    }
 }

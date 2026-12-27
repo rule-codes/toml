@@ -14,6 +14,7 @@ extension TOML.Table {
         }
 
         override func surrender(to pending: inout [TOML.Container]) {
+            super.surrender(to: &pending)
             for value in values.values {
                 if let container = value.container { pending.append(container) }
             }

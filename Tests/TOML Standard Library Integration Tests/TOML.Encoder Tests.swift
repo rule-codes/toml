@@ -83,6 +83,109 @@ private struct Ordered: Codable {
     let missing: String?
 }
 
+private enum Name: String, CodingKey {
+    case bool, string, double, float
+    case int, int8, int16, int32, int64, int128
+    case uint, uint8, uint16, uint32, uint64, uint128
+    case nothing, list, parent
+}
+
+private struct Primitives: Encodable {
+    let write: @Sendable (inout any SingleValueEncodingContainer) throws -> Void
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        #expect(container.codingPath.map(\.stringValue).first == "a")
+        try write(&container)
+    }
+
+    static let all: [Primitives] = [
+        .init { try $0.encode(true) },
+        .init { try $0.encode("s") },
+        .init { try $0.encode(1.5 as Double) },
+        .init { try $0.encode(2.5 as Float) },
+        .init { try $0.encode(1 as Int) },
+        .init { try $0.encode(2 as Int8) },
+        .init { try $0.encode(3 as Int16) },
+        .init { try $0.encode(4 as Int32) },
+        .init { try $0.encode(5 as Int64) },
+        .init { try $0.encode(6 as Int128) },
+        .init { try $0.encode(7 as UInt) },
+        .init { try $0.encode(8 as UInt8) },
+        .init { try $0.encode(9 as UInt16) },
+        .init { try $0.encode(10 as UInt32) },
+        .init { try $0.encode(11 as UInt64) },
+        .init { try $0.encode(12 as UInt128) },
+    ]
+}
+
+private let primitives: [TOML.Value] =
+    [.boolean(true), .string("s"), .float(1.5), .float(2.5)] + (1...12).map { .integer($0) }
+
+private struct Keys: Encodable {
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: Name.self)
+        #expect(container.codingPath.isEmpty)
+        try container.encode(true, forKey: .bool)
+        try container.encode("s", forKey: .string)
+        try container.encode(1.5 as Double, forKey: .double)
+        try container.encode(2.5 as Float, forKey: .float)
+        try container.encode(1 as Int, forKey: .int)
+        try container.encode(2 as Int8, forKey: .int8)
+        try container.encode(3 as Int16, forKey: .int16)
+        try container.encode(4 as Int32, forKey: .int32)
+        try container.encode(5 as Int64, forKey: .int64)
+        try container.encode(6 as Int128, forKey: .int128)
+        try container.encode(7 as UInt, forKey: .uint)
+        try container.encode(8 as UInt8, forKey: .uint8)
+        try container.encode(9 as UInt16, forKey: .uint16)
+        try container.encode(10 as UInt32, forKey: .uint32)
+        try container.encode(11 as UInt64, forKey: .uint64)
+        try container.encode(12 as UInt128, forKey: .uint128)
+        try container.encodeNil(forKey: .nothing)
+        var parent = container.superEncoder(forKey: .parent).singleValueContainer()
+        try parent.encode(13 as Int)
+    }
+}
+
+private struct Elements: Encodable {
+    func encode(to encoder: any Encoder) throws {
+        var keyed = encoder.container(keyedBy: Name.self)
+        var container = keyed.nestedUnkeyedContainer(forKey: .list)
+        #expect(container.codingPath.map(\.stringValue) == ["list"])
+        #expect(container.count == 0)
+        try container.encode(true)
+        try container.encode("s")
+        try container.encode(1.5 as Double)
+        try container.encode(2.5 as Float)
+        try container.encode(1 as Int)
+        try container.encode(2 as Int8)
+        try container.encode(3 as Int16)
+        try container.encode(4 as Int32)
+        try container.encode(5 as Int64)
+        try container.encode(6 as Int128)
+        try container.encode(7 as UInt)
+        try container.encode(8 as UInt8)
+        try container.encode(9 as UInt16)
+        try container.encode(10 as UInt32)
+        try container.encode(11 as UInt64)
+        try container.encode(12 as UInt128)
+        #expect(container.count == 16)
+        var nested = container.nestedUnkeyedContainer()
+        try nested.encode(13 as Int)
+        var parent = container.superEncoder().singleValueContainer()
+        try parent.encode(14 as Int)
+    }
+}
+
+private struct Gap: Encodable {
+    func encode(to encoder: any Encoder) throws {
+        var keyed = encoder.container(keyedBy: Name.self)
+        var container = keyed.nestedUnkeyedContainer(forKey: .list)
+        try container.encodeNil()
+    }
+}
+
 @Suite
 struct `TOML.Encoder Tests` {
     private static func path<T: Encodable>(refusing value: T) -> [String]? {
@@ -177,5 +280,35 @@ struct `TOML.Encoder Tests` {
     func `a table is made from a value`() throws {
         let table = try TOML.Table(encoding: ["a": 1])
         #expect(table == ["a": .integer(1)])
+    }
+
+    @Test
+    func `a single value container writes each primitive`() throws {
+        let table = try TOML.Table(encoding: ["a": Primitives.all])
+        #expect(table == ["a": .array(TOML.Array(primitives))])
+    }
+
+    @Test
+    func `a keyed container writes each primitive, leaves nil out and writes a parent under its key`() throws {
+        let table = try TOML.Table(encoding: Keys())
+        let names = [
+            "bool", "string", "double", "float", "int", "int8", "int16", "int32", "int64", "int128",
+            "uint", "uint8", "uint16", "uint32", "uint64", "uint128",
+        ]
+        #expect(table.keys.map(\.text) == names + ["parent"])
+        #expect(names.map { table[TOML.Key($0)] } == primitives.map { $0 })
+        #expect(table["parent"] == .integer(13))
+    }
+
+    @Test
+    func `an unkeyed container writes each primitive, an array and a parent`() throws {
+        let table = try TOML.Table(encoding: Elements())
+        let tail: [TOML.Value] = [.array([.integer(13)]), .integer(14)]
+        #expect(table == ["list": .array(TOML.Array(primitives + tail))])
+    }
+
+    @Test
+    func `an unkeyed container cannot hold nil`() {
+        #expect(throws: EncodingError.self) { try TOML.Table(encoding: Gap()) }
     }
 }

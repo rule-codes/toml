@@ -12,6 +12,7 @@ extension TOML.Array {
         }
 
         override func surrender(to pending: inout [TOML.Container]) {
+            super.surrender(to: &pending)
             for element in elements {
                 if let container = element.container { pending.append(container) }
             }

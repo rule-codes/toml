@@ -1,3 +1,4 @@
+import Byte
 import Ordinal
 import TOML
 import Testing
@@ -99,5 +100,12 @@ struct `TOML.Source Tests` {
         #expect(source.table["b"] != nil)
         let plain = #expect(throws: TOML.Parse.Error.self) { try TOML.Parse.table(document) }
         #expect(plain == source.faults.first)
+    }
+
+    @Test
+    func `a source is read from bytes as from text`() throws {
+        let source = try TOML.Parse.source("a = 1\n[b]\n".utf8.map(Byte.init(bitPattern:)))
+        #expect(source.table.entries.map(\.key) == ["a", "b"])
+        #expect(source.faults.isEmpty)
     }
 }
