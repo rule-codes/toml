@@ -1,5 +1,4 @@
 public import Byte
-internal import Ordinal
 public import Text
 
 extension TOML.Parse {
@@ -19,8 +18,8 @@ extension TOML.Parse {
     }
 
     static func location(at offset: Int, in octets: [UInt8]) -> Text.Location {
-        let map = Text.Line.Map(scanning: octets.prefix(offset).map(Byte.init(bitPattern:)))
-        return map.location(for: Text.Position(_unchecked: Ordinal(UInt(offset))))
+        let read = octets.prefix(offset).map(Byte.init(bitPattern:))
+        return Text.Location(of: read.endIndex, in: read[...])
     }
 }
 
