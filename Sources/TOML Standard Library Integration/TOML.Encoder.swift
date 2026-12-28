@@ -26,6 +26,10 @@ extension TOML.Encoder: Swift.Encoder {
 }
 
 extension TOML.Encoder {
+    internal static var root: TOML.Encoder {
+        TOML.Encoder(node: TOML.Encoder.Node(), codingPath: [], userInfo: [:])
+    }
+
     internal func child(_ node: TOML.Encoder.Node, at key: some CodingKey) -> TOML.Encoder {
         TOML.Encoder(node: node, codingPath: codingPath + [key], userInfo: userInfo)
     }
@@ -47,7 +51,7 @@ extension TOML.Encoder {
         guard let exact = Int64(exactly: value) else {
             throw EncodingError(
                 refusing: value,
-                at: codingPath,
+                at: self,
                 because: "A TOML integer has 64 bits and a sign: \(value) does not fit."
             )
         }
@@ -55,21 +59,20 @@ extension TOML.Encoder {
     }
 
     private func moment(_ value: TOML.Value) throws(EncodingError) {
-        _ = try Self.text(of: ["value": value], for: value, at: codingPath)
+        _ = try text(of: ["value": value], for: value)
         set(value)
     }
 
-    internal static func text(
+    internal func text(
         of table: TOML.Table,
-        for value: some Any,
-        at codingPath: [any CodingKey]
+        for value: some Any
     ) throws(EncodingError) -> Swift::String {
         do throws(TOML.Write.Error) {
             return try TOML.Write.text(table)
         } catch {
             throw EncodingError(
                 refusing: value,
-                at: codingPath,
+                at: self,
                 because: "TOML has no text for this value: \(error)",
                 underlying: error
             )
@@ -88,7 +91,7 @@ extension TOML.Encoder {
         } catch {
             throw EncodingError(
                 refusing: value,
-                at: codingPath,
+                at: self,
                 because: "\(T.self) threw an error that was not an EncodingError; it is preserved as the underlying error.",
                 underlying: error
             )
@@ -116,7 +119,7 @@ extension TOML.Encoder {
                 guard let value = try element.value() else {
                     throw EncodingError(
                         refusing: Any?.none as Any,
-                        at: element.codingPath,
+                        at: element,
                         because: "A TOML array cannot hold nil."
                     )
                 }

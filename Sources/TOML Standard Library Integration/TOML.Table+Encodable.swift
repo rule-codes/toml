@@ -9,7 +9,7 @@ extension TOML.Table {
         let encoder = TOML.Encoder(node: node, codingPath: [], userInfo: userInfo)
         try encoder.encoded(value)
         guard case .table(let table) = try encoder.value() else {
-            throw Swift.EncodingError(refusing: value, at: [], because: "A TOML document is a table.")
+            throw Swift.EncodingError(refusing: value, at: encoder, because: "A TOML document is a table.")
         }
         self = table
     }

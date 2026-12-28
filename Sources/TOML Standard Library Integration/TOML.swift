@@ -50,6 +50,6 @@ extension TOML {
         _ value: T,
         userInfo: [CodingUserInfoKey: some Sendable] = [CodingUserInfoKey: Never]()
     ) throws(Swift.EncodingError) -> Swift::String {
-        try TOML.Encoder.text(of: TOML.Table(encoding: value, userInfo: userInfo), for: value, at: [])
+        try TOML.Encoder.root.text(of: TOML.Table(encoding: value, userInfo: userInfo), for: value)
     }
 }
