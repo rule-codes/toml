@@ -1,80 +1,31 @@
 [
   {
     "place": "Sources/TOML/TOML.Array.swift subscript index",
-    "digest": "df61900559261bfc-ab39cfcba2601e3c",
+    "digest": "0b451ac89335ee7e-5d89395f4408e24a",
     "claim": "precondition",
     "reason": "RandomAccessCollection asks for a subscript that can neither throw nor give nil. The index has to be in `indices`, which startIndex and endIndex state, as for Swift.Array. The test of TOML.Array for an index at its end shows the stop.",
-    "writer": 9671
-  },
-  {
-    "place": "Sources/TOML Standard Library Integration/DecodingError+Cases.swift init unseen",
-    "digest": "a1eb39cb36370cd3-9e7795eb4f3e4201",
-    "claim": "safe",
-    "reason": "The call makes a case of an enum of the standard library that stores what it is given and tests nothing, and this initializer hands over its own arguments as they are.",
-    "writer": 9671
-  },
-  {
-    "place": "Sources/TOML Standard Library Integration/DecodingError+Cases.swift init unseen",
-    "digest": "5a67ae293f8d89f8-9e7795eb4f3e4201",
-    "claim": "safe",
-    "reason": "The call makes a case of an enum of the standard library that stores what it is given and tests nothing, and this initializer hands over its own arguments as they are.",
-    "writer": 9671
-  },
-  {
-    "place": "Sources/TOML Standard Library Integration/DecodingError+Cases.swift init unseen",
-    "digest": "d712785bec1d709f-9e7795eb4f3e4201",
-    "claim": "safe",
-    "reason": "The call makes a case of an enum of the standard library that stores what it is given and tests nothing, and this initializer hands over its own arguments as they are.",
-    "writer": 9671
-  },
-  {
-    "place": "Sources/TOML Standard Library Integration/DecodingError+Cases.swift init unseen",
-    "digest": "313ef776980ade13-9e7795eb4f3e4201",
-    "claim": "safe",
-    "reason": "The call makes a case of an enum of the standard library that stores what it is given and tests nothing, and this initializer hands over its own arguments as they are.",
-    "writer": 9671
-  },
-  {
-    "place": "Sources/TOML Standard Library Integration/EncodingError+Refusal.swift init unseen",
-    "digest": "3951122cc0cab8fd-a56059859442f740",
-    "claim": "safe",
-    "reason": "The call makes a case of an enum of the standard library that stores what it is given and tests nothing, and this initializer hands over its own arguments as they are. The Context beside it stores a path, a text and an error.",
-    "writer": 9671
-  },
-  {
-    "place": "Sources/TOML/TOML.Parse.Document+Character.swift place range",
-    "digest": "9af84f839869db6e-92caffd073ebb3bd",
-    "claim": "safe",
-    "reason": "The upper bound is max(start, position), which is never below start, the lower bound of the same range.",
-    "writer": 9671
+    "writer": 11718
   },
   {
     "place": "Sources/TOML/TOML.Parse.Tree.swift subscript index",
-    "digest": "4d031b76db505cf4-6d9fa79484477fa3",
+    "digest": "c9cb1afe9f59c652-66aeb580509ca84c",
     "claim": "safe",
     "reason": "Each index is one the tree gave: root is 0, and init(_:depth:) appends that node; add(_:_:at:level:) gives nodes.count just before it appends, and only such numbers go into target, children, members and elements; finish() takes nodes.indices. Nothing removes a node.",
-    "writer": 9671
+    "writer": 11718
   },
   {
     "place": "Sources/TOML/TOML.Parse.Tree.swift update index",
-    "digest": "a6008a01a1403e5a-6d9fa79484477fa3",
+    "digest": "98f95e65bb0abea2-66aeb580509ca84c",
     "claim": "safe",
     "reason": "Its callers hand over an index that children or add(_:_:at:level:) gave, or one of nodes.indices in finish(), and add gives nodes.count just before it appends. Nothing removes a node.",
-    "writer": 9671
-  },
-  {
-    "place": "Sources/TOML/TOML.Storage.swift isOwned unseen",
-    "digest": "05b4a05bc6317a19-140301a711899119",
-    "claim": "safe",
-    "reason": "The call reads the reference count of an object it is given by reference. The generic parameter takes only a class instance, never nil, so each value that can be handed over has a count.",
-    "writer": 9671
+    "writer": 11718
   },
   {
     "place": "Sources/TOML/Text.Range+Octets.swift init precondition",
-    "digest": "853a128612a2ff75-63475b89b38a162b",
+    "digest": "6fb71c45290ecfed-9f755a4c420263db",
     "claim": "safe",
     "reason": "The catch runs only for a start after the end. Both come from one Range<Int>, whose lower bound is at most its upper, and neither is negative: place(from:) makes each such range from a position, which starts at 0 and only advance(_:) and a return to an earlier position change. So UInt(bitPattern:) keeps their order.",
-    "writer": 9671
+    "writer": 11718
   },
   {
     "place": "Sources/TOML/TOML.Array.Storage.swift TOML.Array.Storage unchecked Sendable",
